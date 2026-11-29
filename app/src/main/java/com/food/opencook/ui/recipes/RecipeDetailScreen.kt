@@ -639,7 +639,7 @@ private fun NotesSection(data: RecipeWithDetails) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         HorizontalDivider()
         Text(stringResource(R.string.review_notes), style = MaterialTheme.typography.titleMedium)
-        Text(notes, style = MaterialTheme.typography.bodyLarge)
+        NotesText(notes)
     }
 }
 
