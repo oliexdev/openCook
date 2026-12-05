@@ -646,18 +646,25 @@ private fun FilterSheet(
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.padding(horizontal = Spacing.lg)) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.recipes_filter_title), style = MaterialTheme.typography.titleMedium)
-                TextButton(onClick = onClear, enabled = filters.activeCount > 0) {
-                    Text(stringResource(R.string.recipes_filter_reset))
-                }
+        // Header stays put; the rest scrolls, so a long cookbook list can't push the
+        // status filters off-screen (#44).
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = Spacing.lg),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.recipes_filter_title), style = MaterialTheme.typography.titleMedium)
+            TextButton(onClick = onClear, enabled = filters.activeCount > 0) {
+                Text(stringResource(R.string.recipes_filter_reset))
             }
+        }
 
+        Column(
+            Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Spacing.lg),
+        ) {
             // Order first: it always applies, the filters below only when picked.
             Text(
                 stringResource(R.string.recipes_sort),
