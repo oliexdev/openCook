@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.text.Normalizer
 import java.text.Collator
 import java.time.LocalDate
 
@@ -70,11 +71,26 @@ data class RecipeFilters(
     /** Where a dish stands in the rotation. Single-select: the three states contradict
      *  each other, so they are one choice rather than three switches. Null = off. */
     val cooked: CookedFilter? = null,
+    val tags: Set<String> = emptySet(),
 ) {
     /** Number of active filters — drives the badge on the search field's filter icon. */
     val activeCount: Int get() =
-        mealTypes.size + categories.size + cookbooks.size +
+        mealTypes.size + categories.size + cookbooks.size + tags.size +
             (if (likedOnly) 1 else 0) + (if (cookableOnly) 1 else 0) + (if (cooked != null) 1 else 0)
+}
+
+internal fun recipeTagKey(tag: String): String =
+    Normalizer.normalize(tag.trim().lowercase(), Normalizer.Form.NFC)
+
+private fun recipeTags(stored: String?): Sequence<String> =
+    stored.orEmpty().lineSequence().map(String::trim).filter(String::isNotEmpty)
+
+internal fun distinctRecipeTags(storedTags: Sequence<String?>): List<String> {
+    val collator = Collator.getInstance().apply { strength = Collator.SECONDARY }
+    return storedTags.flatMap(::recipeTags)
+        .distinctBy(::recipeTagKey)
+        .sortedWith(collator)
+        .toList()
 }
 
 /**
@@ -107,11 +123,14 @@ internal object RecipeSearchFilter {
         val matchesCategory = filters.categories.isEmpty() ||
             filters.categories.any { RecipeCategories.matches(item.recipe.category, it) }
         val matchesCookbook = filters.cookbooks.isEmpty() || item.recipe.cookbook in filters.cookbooks
+        val selectedTags = filters.tags
+        val matchesTags = selectedTags.isEmpty() ||
+            recipeTags(item.recipe.tags).any { recipeTagKey(it) in selectedTags }
         val matchesLiked = !filters.likedOnly || item.recipe.id in likedIds
         val matchesCookable = !filters.cookableOnly || RecipeAvailability.isStocked(item, pantry)
         val matchesCooked = CookedStatus.matches(filters.cooked, item.recipe.lastCookedAt, today)
         return matchesQuery && matchesMeal && matchesCategory && matchesCookbook &&
-            matchesLiked && matchesCookable && matchesCooked
+            matchesLiked && matchesCookable && matchesCooked && matchesTags
     }
 }
 
@@ -141,6 +160,11 @@ class RecipesViewModel @Inject constructor(
     /** Distinct cookbook names present, for the filter chips. */
     val cookbooks: StateFlow<List<String>> = all
         .map { list -> list.mapNotNull { it.recipe.cookbook?.takeIf(String::isNotBlank) }.distinct().sorted() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val tags: StateFlow<List<String>> = all
+        .map { list -> distinctRecipeTags(list.asSequence().map { it.recipe.tags }) }
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Recipes anyone in the household likes — feeds the "favorites only" filter *and* the
@@ -247,6 +271,10 @@ class RecipesViewModel @Inject constructor(
 
     fun toggleCookbook(name: String) = _filters.update {
         it.copy(cookbooks = if (name in it.cookbooks) it.cookbooks - name else it.cookbooks + name)
+    }
+
+    fun toggleTag(key: String) = _filters.update {
+        it.copy(tags = if (key in it.tags) it.tags - key else it.tags + key)
     }
 
     /** The pick screen's "Alle" chip: back to every cookbook. */

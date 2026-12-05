@@ -47,6 +47,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Restaurant
@@ -129,6 +131,7 @@ fun RecipesScreen(
     val query by viewModel.query.collectAsStateWithLifecycle()
     val cookbooks by viewModel.cookbooks.collectAsStateWithLifecycle()
     val filters by viewModel.filters.collectAsStateWithLifecycle()
+    val tags by viewModel.tags.collectAsStateWithLifecycle()
     val sort by viewModel.sort.collectAsStateWithLifecycle()
     val gridState = rememberLazyGridState()
     // Set when the user picks another order: the next (re-sorted) list starts at the top,
@@ -359,6 +362,7 @@ fun RecipesScreen(
         FilterSheet(
             filters = filters,
             cookbooks = cookbooks,
+            tags = tags,
             sort = sort,
             onSort = {
                 if (it != sort) {
@@ -369,6 +373,7 @@ fun RecipesScreen(
             onToggleMealType = viewModel::toggleMealType,
             onToggleCategory = viewModel::toggleCategory,
             onToggleCookbook = viewModel::toggleCookbook,
+            onToggleTag = viewModel::toggleTag,
             onLikedOnly = viewModel::setLikedOnly,
             onCookableOnly = viewModel::setCookableOnly,
             onCooked = viewModel::toggleCooked,
@@ -634,11 +639,13 @@ private fun ActiveFilterChip(label: String, onRemove: () -> Unit) {
 private fun FilterSheet(
     filters: RecipeFilters,
     cookbooks: List<String>,
+    tags: List<String>,
     sort: RecipeSort,
     onSort: (RecipeSort) -> Unit,
     onToggleMealType: (String) -> Unit,
     onToggleCategory: (String) -> Unit,
     onToggleCookbook: (String) -> Unit,
+    onToggleTag: (String) -> Unit,
     onLikedOnly: (Boolean) -> Unit,
     onCookableOnly: (Boolean) -> Unit,
     onCooked: (CookedFilter) -> Unit,
@@ -736,6 +743,10 @@ private fun FilterSheet(
                 }
             }
 
+            if (tags.isNotEmpty() || filters.tags.isNotEmpty()) {
+                TagFilter(tags, filters.tags, onToggleTag)
+            }
+
             // These two used to sit unlabelled at the foot of the sheet. They are states of
             // the dish rather than facets of it, so they get a heading of their own — which
             // is also what makes room for the cooking status below.
@@ -783,6 +794,40 @@ private fun FilterSheet(
                 }
             }
             Spacer(Modifier.height(Spacing.xl))
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TagFilter(tags: List<String>, selected: Set<String>, onToggle: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val tagLabels = remember(tags) { tags.associateBy(::recipeTagKey) }
+    val queryKey = recipeTagKey(query)
+
+    TextButton(onClick = { expanded = !expanded }) {
+        Text(stringResource(R.string.recipes_filter_tags))
+        Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
+    }
+    if (expanded) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = { Text(stringResource(R.string.recipes_filter_search_tags)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+
+    val matching = if (expanded) tagLabels.keys.filter { queryKey in it } else emptyList()
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        (selected + matching).forEach { key ->
+            FilterChip(
+                selected = key in selected,
+                onClick = { onToggle(key) },
+                label = { Text(tagLabels[key] ?: key) },
+            )
         }
     }
 }

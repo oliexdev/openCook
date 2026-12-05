@@ -95,6 +95,8 @@
     <string name="recipes_filter_all">Toutes</string>
     <string name="recipes_filter">Filtrer</string>
     <string name="recipes_filter_title">Filtrer et trier</string>
+    <string name="recipes_filter_tags">Tags</string>
+    <string name="recipes_filter_search_tags">Rechercher un tag</string>
     <string name="recipes_filter_reset">Réinitialiser</string>
     <string name="recipes_sort">Trier</string>
     <string name="recipes_sort_newest">Plus récentes</string>

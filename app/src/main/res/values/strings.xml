@@ -93,6 +93,8 @@
     <string name="recipes_filter_all">All</string>
     <string name="recipes_filter">Filter</string>
     <string name="recipes_filter_title">Filter &amp; sort</string>
+    <string name="recipes_filter_tags">Tags</string>
+    <string name="recipes_filter_search_tags">Search tags</string>
     <string name="recipes_filter_reset">Reset</string>
     <string name="recipes_sort">Sort</string>
     <string name="recipes_sort_newest">Newest first</string>

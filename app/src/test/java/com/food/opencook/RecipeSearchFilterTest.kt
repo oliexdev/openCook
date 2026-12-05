@@ -21,6 +21,7 @@ package com.food.opencook
 import com.food.opencook.data.local.entity.IngredientEntity
 import com.food.opencook.data.local.entity.RecipeEntity
 import com.food.opencook.data.local.relation.RecipeWithDetails
+import com.food.opencook.ui.recipes.distinctRecipeTags
 import com.food.opencook.ui.recipes.RecipeFilters
 import com.food.opencook.ui.recipes.RecipeSearchFilter
 import com.food.opencook.util.CookedFilter
@@ -75,6 +76,35 @@ class RecipeSearchFilterTest {
         pantry: Set<String> = emptySet(),
         today: LocalDate = LocalDate.of(2026, 8, 17),
     ) = RecipeSearchFilter.matches(item, query, filters, likedIds, pantry, today, label)
+
+    @Test
+    fun tagsMatchAnySelectedWholeTagAndCombineWithOtherFilters() {
+        val filters = RecipeFilters(tags = setOf("batch", "lunchbox"), cookbooks = setOf("Omas Küche"))
+        assertTrue(matches(recipe(tags = " Batch "), filters = filters))
+        assertTrue(matches(recipe(tags = "Lunchbox\nQuick"), filters = filters))
+        assertFalse(matches(recipe(name = "Batch", tags = "Batch cooking"), filters = filters))
+        assertFalse(matches(recipe(tags = "Batch", cookbook = "Other"), filters = filters))
+        assertFalse(matches(recipe(tags = null), filters = filters))
+        assertTrue(matches(recipe(tags = null)))
+        assertEquals(3, filters.activeCount)
+        assertEquals(0, RecipeFilters().activeCount)
+    }
+
+    @Test
+    fun recipeTagOptionsAreDistinctAndUseTheSameUnicodeKeysAsFiltering() {
+        assertEquals(
+            setOf("Batch", "Café", "Lunchbox"),
+            distinctRecipeTags(sequenceOf(" Batch\nCafé", null, "batch\nCafe\u0301\nLunchbox")).toSet(),
+        )
+        assertTrue(matches(recipe(tags = "Cafe\u0301"), filters = RecipeFilters(tags = setOf("café"))))
+    }
+
+    @Test
+    fun textSearchStillFindsIngredientsAndCombinesWithTags() {
+        val item = recipe(tags = "Quick", ingredients = listOf("Marsala"))
+        assertTrue(matches(item, query = "marsala", filters = RecipeFilters(tags = setOf("quick"))))
+        assertFalse(matches(item, query = "marsala", filters = RecipeFilters(tags = setOf("batch"))))
+    }
 
     // --- cooking status (single-select group) ---
 
