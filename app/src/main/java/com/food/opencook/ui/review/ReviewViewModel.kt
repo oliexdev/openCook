@@ -41,6 +41,7 @@ import com.food.opencook.util.DurationFormat
 import com.food.opencook.util.MealTypes
 import com.food.opencook.util.Numbers
 import com.food.opencook.util.PastedList
+import com.food.opencook.util.SourceLink
 import com.food.opencook.util.TextFold
 import com.food.opencook.data.recipeimport.IngredientLineParser
 import com.food.opencook.R
@@ -189,6 +190,10 @@ class ReviewViewModel @Inject constructor(
     private val _conflict = MutableStateFlow<NameConflict?>(null)
     /** Set when a save was blocked by a same-named recipe; the screen offers the way out. */
     val conflict: StateFlow<NameConflict?> = _conflict.asStateFlow()
+
+    /** Cookbooks the household already uses — the editor offers them while typing. */
+    val cookbooks: StateFlow<List<String>> = repository.observeCookbooks()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val serverBaseUrl: StateFlow<String?> =
         settings.serverUrl.map { it?.trimEnd('/') }
@@ -530,7 +535,7 @@ class ReviewViewModel @Inject constructor(
             cookTime = DurationFormat.toIso(e.cookTime),
             totalTime = e.totalTime,
             description = e.description,
-            sourceUrl = e.sourceUrl,
+            sourceUrl = SourceLink.normalize(e.sourceUrl),
             tags = e.tags,
             lastCookedAt = e.lastCookedAt,
             sourcePhotoId = e.sourcePhotoId,

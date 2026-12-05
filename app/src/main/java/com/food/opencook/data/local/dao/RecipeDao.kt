@@ -203,6 +203,10 @@ interface RecipeDao {
     @Query("SELECT id, name FROM recipes")
     fun observeIdAndNames(): Flow<List<RecipeIdName>>
 
+    /** Distinct cookbook names in use, for the editor's pick list. */
+    @Query("SELECT DISTINCT TRIM(cookbook) FROM recipes WHERE cookbook IS NOT NULL AND TRIM(cookbook) != '' ORDER BY TRIM(cookbook) COLLATE NOCASE")
+    fun observeCookbooks(): Flow<List<String>>
+
     // Projection upserts: update-in-place (no REPLACE, so child rows aren't
     // cascade-deleted when a parent recipe is re-projected during sync).
     @Upsert suspend fun upsertRecipeEntity(recipe: RecipeEntity)

@@ -37,7 +37,10 @@ private val GoldContainer = Color(0xFFF3E4C7)
 private val Cream = Color(0xFFFBF5EE)
 private val Ink = Color(0xFF2C2118)
 private val WarmMuted = Color(0xFF625647)
-private val WarmOutline = Color(0xFFD8CCBE)
+// Material's `outline` is the control tone — text-field borders, an unchecked switch's thumb
+// and border — and needs ~3:1 against the surface. The light hairline tone lives in
+// `outlineVariant`; using it here made an off switch vanish into its own track.
+private val WarmOutline = Color(0xFF8A7B6C)
 
 val LightColors = lightColorScheme(
     primary = Terracotta,

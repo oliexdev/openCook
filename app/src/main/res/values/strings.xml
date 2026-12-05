@@ -57,6 +57,7 @@
     <string name="review_name">Title</string>
     <string name="review_servings">Servings</string>
     <string name="review_cookbook">Cookbook / collection</string>
+    <string name="review_source_url">Link to the recipe</string>
     <string name="review_category">Category</string>
     <string name="review_prep_time">Prep time</string>
     <string name="review_cook_time">Cook time</string>
@@ -601,6 +602,8 @@
     <string name="household_planned_meals">Planned meals</string>
     <string name="household_planned_meals_hint">At least one meal must stay active.</string>
     <string name="household_multi_dish">Several dishes per meal</string>
+    <string name="household_auto_plan">Auto-planning</string>
+    <string name="household_auto_plan_hint">Suggests a dish for each new day</string>
     <!-- Week planner: slots -->
     <string name="mealplan_slot_add">Plan</string>
     <string name="shopping_already_on_list">Already on the shopping list — nothing added</string>

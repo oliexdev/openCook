@@ -428,6 +428,14 @@ class MealPlanViewModel @Inject constructor(
             val days = PlanWindow.autoFillDates(today, flagged)
             if (days.isEmpty()) return@launch
 
+            // Switched off (#45): the day is still offered once and consumed, just left empty.
+            // So switching back on plans the days that roll in from then on, rather than
+            // filling every gap the household chose to leave while it planned by hand.
+            if (!settingsRepository.autoPlanOnce()) {
+                days.forEach { mealPlanRepository.markAutoPlanned(it.toString()) }
+                return@launch
+            }
+
             val all = recipeRepository.getAllRecipeListItemsOnce()
             // Nothing to plan from: leave the days unmarked so they get a real chance later.
             if (all.isEmpty()) return@launch

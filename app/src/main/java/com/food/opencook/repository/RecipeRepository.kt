@@ -119,6 +119,9 @@ class RecipeRepository @Inject constructor(
     fun observeRecipeNames(): Flow<Map<String, String>> =
         recipeDao.observeIdAndNames().map { rows -> rows.associate { it.id to (it.name ?: "") } }
 
+    /** Cookbook names already in use, sorted — offered when a recipe's cookbook is typed. */
+    fun observeCookbooks(): Flow<List<String>> = recipeDao.observeCookbooks()
+
     /**
      * The existing recipe whose name matches [name] (normalized), or null. Used for
      * name-based duplicate detection across all creation paths.

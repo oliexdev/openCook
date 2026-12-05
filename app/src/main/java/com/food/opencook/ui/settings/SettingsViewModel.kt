@@ -185,6 +185,17 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    /** Household-wide: the planner fills each new day of the week plan by itself. */
+    val autoPlan: StateFlow<Boolean> = settings.autoPlan
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    fun setAutoPlan(enabled: Boolean) {
+        viewModelScope.launch {
+            settings.setAutoPlan(enabled)
+            publishHouseholdSettings()
+        }
+    }
+
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 

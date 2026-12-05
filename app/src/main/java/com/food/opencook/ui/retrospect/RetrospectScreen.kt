@@ -71,8 +71,6 @@ import androidx.compose.ui.platform.LocalConfiguration
  *  wherever you meet it. */
 private val ROW_THUMB = 52.dp
 
-/** Same hairline weight as the plan's week headers. */
-private const val DIVIDER_ALPHA = 0.4f
 
 /**
  * "What we've cooked" — the household's cooking history, which the app has always recorded
@@ -155,7 +153,7 @@ private fun MonthHeader(month: RetrospectMonth) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = DIVIDER_ALPHA))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 

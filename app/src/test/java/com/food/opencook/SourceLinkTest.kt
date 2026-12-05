@@ -45,6 +45,14 @@ class SourceLinkTest {
     }
 
     @Test
+    fun `a typed link is stored openable`() {
+        assertEquals("https://chefkoch.de/r/1", SourceLink.normalize(" chefkoch.de/r/1 "))
+        assertEquals("http://example.org", SourceLink.normalize("http://example.org"))
+        assertNull(SourceLink.normalize("  "))
+        assertNull(SourceLink.normalize(null))
+    }
+
+    @Test
     fun `the source page syncs`() {
         val recipe = RecipeEntity(id = "r", name = "R", sourceUrl = "https://example.org/r", createdAt = 0, updatedAt = 0)
         val field = RecipeMessageEncoder.encode(recipe, emptyList(), emptyList(), null).single { it.column == "sourceUrl" }

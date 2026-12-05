@@ -32,4 +32,11 @@ object SourceLink {
         if (uri.scheme?.lowercase() !in setOf("http", "https")) return null
         return uri.host?.lowercase()?.removePrefix("www.")?.takeIf { it.isNotBlank() }
     }
+
+    /** A link as typed in the editor, ready to store: blank → null, and a bare
+     *  "chefkoch.de/…" gets "https://" so it opens like any imported link. */
+    fun normalize(url: String?): String? {
+        val trimmed = url?.trim().takeUnless { it.isNullOrEmpty() } ?: return null
+        return if ("://" in trimmed) trimmed else "https://$trimmed"
+    }
 }

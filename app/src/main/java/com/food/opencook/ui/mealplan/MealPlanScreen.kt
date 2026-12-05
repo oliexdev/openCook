@@ -529,7 +529,7 @@ private fun WeekHeader(weekOffset: Int) {
         )
         Spacer(Modifier.height(Spacing.xs))
         // Hairline, so the cards visibly run *under* the header instead of butting into it.
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = DIVIDER_ALPHA))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
@@ -669,7 +669,7 @@ private fun DayCard(
                 if (index > 0) {
                     HorizontalDivider(
                         Modifier.padding(bottom = Spacing.xs),
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = DIVIDER_ALPHA),
+                        color = MaterialTheme.colorScheme.outlineVariant,
                     )
                 }
                 slotRow(slotPlan)
@@ -686,7 +686,7 @@ private fun DayCard(
                 if (filledRows.isNotEmpty()) {
                     HorizontalDivider(
                         Modifier.padding(vertical = Spacing.xs),
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = DIVIDER_ALPHA),
+                        color = MaterialTheme.colorScheme.outlineVariant,
                     )
                 }
                 extraRows.forEach { slotRow(it) }
@@ -696,7 +696,7 @@ private fun DayCard(
                 if (filledRows.isNotEmpty() || extraRows.isNotEmpty()) {
                     HorizontalDivider(
                         Modifier.padding(vertical = Spacing.xs),
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = DIVIDER_ALPHA),
+                        color = MaterialTheme.colorScheme.outlineVariant,
                     )
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -799,9 +799,6 @@ private fun SlotRow(
  */
 private val ROW_THUMB = 52.dp
 
-/** Separator strength. `outlineVariant` is invisible on this palette and full `outline` is
- *  louder than a separator should be; this lands between them. */
-private const val DIVIDER_ALPHA = 0.65f
 
 
 /**

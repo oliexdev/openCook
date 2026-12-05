@@ -175,6 +175,7 @@ private class FakeRecipeDao : RecipeDao {
         recipes.map { com.food.opencook.data.local.dao.RecipeIdName(it.id, it.name) }
     override fun observeIdAndNames(): Flow<List<com.food.opencook.data.local.dao.RecipeIdName>> =
         throw NotImplementedError()
+    override fun observeCookbooks(): Flow<List<String>> = throw NotImplementedError()
 }
 
 private class FakeRecipeLikeDao : com.food.opencook.data.local.dao.RecipeLikeDao {

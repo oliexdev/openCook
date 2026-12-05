@@ -80,6 +80,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -192,11 +199,77 @@ fun BasicsStep(
         )
         Spacer(Modifier.height(Spacing.md))
 
-        WizardTextField(
-            label = stringResource(R.string.review_cookbook),
+        val cookbooks by viewModel.cookbooks.collectAsStateWithLifecycle()
+        CookbookField(
             value = recipe.cookbook,
+            cookbooks = cookbooks,
             onValueChange = { v -> viewModel.updateRecipe(index) { it.copy(cookbook = v) } },
         )
+        Spacer(Modifier.height(Spacing.md))
+
+        // Where the recipe came from — set by web imports, typed in for anything else (#45, #46).
+        OutlinedTextField(
+            value = recipe.sourceUrl.orEmpty(),
+            onValueChange = { v -> viewModel.updateRecipe(index) { it.copy(sourceUrl = v) } },
+            label = { Text(stringResource(R.string.review_source_url)) },
+            placeholder = { Text("https://") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/**
+ * The cookbook, typed or picked: the household's existing cookbooks drop down and narrow
+ * while typing, so a collection is spelled the same on every recipe (#45). Anything new can
+ * still be typed — the list only offers, it never restricts.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CookbookField(
+    value: String,
+    cookbooks: List<String>,
+    onValueChange: (String) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    // Opened by a tap, the list shows every cookbook — the field usually holds one already,
+    // and filtering by it would leave nothing to pick. Only typing narrows it down.
+    var filtering by remember { mutableStateOf(false) }
+    val typed = value.trim()
+    val suggestions = if (filtering) {
+        cookbooks.filter { it.contains(typed, ignoreCase = true) && it != typed }
+    } else {
+        cookbooks
+    }
+    ExposedDropdownMenuBox(
+        expanded = expanded && suggestions.isNotEmpty(),
+        onExpandedChange = { expanded = it; filtering = false },
+    ) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = { onValueChange(it); expanded = true; filtering = true },
+            label = { Text(stringResource(R.string.review_cookbook)) },
+            trailingIcon = {
+                if (cookbooks.isNotEmpty()) ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded && suggestions.isNotEmpty())
+            },
+            singleLine = true,
+            modifier = Modifier
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
+                .fillMaxWidth(),
+        )
+        ExposedDropdownMenu(
+            expanded = expanded && suggestions.isNotEmpty(),
+            onDismissRequest = { expanded = false },
+        ) {
+            suggestions.forEach { name ->
+                DropdownMenuItem(
+                    text = { Text(name) },
+                    onClick = { onValueChange(name); expanded = false },
+                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                )
+            }
+        }
     }
 }
 

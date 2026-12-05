@@ -47,6 +47,9 @@ class HouseholdSettings(BaseModel):
     # Whether a meal may hold several dishes, added by hand in the app. Stored and echoed
     # only; null/absent means off.
     multi_dish_meals: bool | None = None
+    # Whether the app's planner fills new days of the week plan by itself. Stored and
+    # echoed only; null/absent means on.
+    auto_plan: bool | None = None
 
 
 class HouseholdSummary(BaseModel):

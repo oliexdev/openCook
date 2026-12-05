@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Key
@@ -74,6 +75,7 @@ fun HouseholdSettingsScreen(
     val contentLanguage by viewModel.contentLanguage.collectAsStateWithLifecycle()
     val plannedMeals by viewModel.plannedMeals.collectAsStateWithLifecycle()
     val multiDishMeals by viewModel.multiDishMeals.collectAsStateWithLifecycle()
+    val autoPlan by viewModel.autoPlan.collectAsStateWithLifecycle()
     var showLeaveConfirm by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showMealsDialog by remember { mutableStateOf(false) }
@@ -165,6 +167,13 @@ fun HouseholdSettingsScreen(
             subtitle = mealLabels.joinToString(" · "),
             onClick = { showMealsDialog = true },
             showChevron = true,
+        )
+        SettingsRow(
+            icon = Icons.Outlined.AutoAwesome,
+            title = stringResource(R.string.household_auto_plan),
+            subtitle = stringResource(R.string.household_auto_plan_hint),
+            onClick = { viewModel.setAutoPlan(!autoPlan) },
+            trailing = { Switch(checked = autoPlan, onCheckedChange = viewModel::setAutoPlan) },
         )
         SettingsRow(
             icon = Icons.Outlined.Language,

@@ -57,6 +57,7 @@
     <string name="review_name">Titre</string>
     <string name="review_servings">Portions</string>
     <string name="review_cookbook">Livre de recettes / collection</string>
+    <string name="review_source_url">Lien vers la recette</string>
     <string name="review_category">Catégorie</string>
     <string name="review_prep_time">Temps de préparation</string>
     <string name="review_cook_time">Temps de cuisson</string>
@@ -616,6 +617,8 @@
     <string name="household_planned_meals">Repas planifiés</string>
     <string name="household_planned_meals_hint">Au moins un repas doit rester actif.</string>
     <string name="household_multi_dish">Plusieurs plats par repas</string>
+    <string name="household_auto_plan">Planification automatique</string>
+    <string name="household_auto_plan_hint">Propose un plat pour chaque nouveau jour</string>
     <!-- Week planner: slots -->
     <string name="mealplan_slot_add">Planifier</string>
     <string name="shopping_already_on_list">Déjà sur la liste de courses — rien ajouté</string>

@@ -164,6 +164,16 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[MULTI_DISH_MEALS] = enabled }
     }
 
+    /** Household-wide: the planner fills each new day of the week plan by itself. On by
+     *  default; off leaves the plan entirely to the household (#45). */
+    val autoPlan: Flow<Boolean> = pref { it[AUTO_PLAN] ?: true }
+
+    suspend fun autoPlanOnce(): Boolean = dataStore.data.first()[AUTO_PLAN] ?: true
+
+    suspend fun setAutoPlan(enabled: Boolean) {
+        dataStore.edit { it[AUTO_PLAN] = enabled }
+    }
+
     /**
      * The complete household-wide settings object as this device currently knows it.
      *
@@ -176,6 +186,7 @@ class SettingsRepository @Inject constructor(
         contentLanguage = contentLanguageOnce(),
         plannedMeals = MealPlanSlots.toStored(plannedMealsOnce()),
         multiDishMeals = multiDishMealsOnce(),
+        autoPlan = autoPlanOnce(),
     )
 
     /** Adopt a settings object received from the server or a peer. Absent fields keep the
@@ -185,6 +196,7 @@ class SettingsRepository @Inject constructor(
         setContentLanguage(remote.contentLanguage)
         remote.plannedMeals?.let { setPlannedMeals(MealPlanSlots.plannedFromStored(it)) }
         remote.multiDishMeals?.let { setMultiDishMeals(it) }
+        remote.autoPlan?.let { setAutoPlan(it) }
     }
 
     /**
@@ -336,6 +348,7 @@ class SettingsRepository @Inject constructor(
         val P2P_ENABLED = booleanPreferencesKey("p2p_enabled")
         val PLANNED_MEALS = stringPreferencesKey("planned_meals")
         val MULTI_DISH_MEALS = booleanPreferencesKey("multi_dish_meals")
+        val AUTO_PLAN = booleanPreferencesKey("auto_plan")
         val DISCOVER_HIDDEN = stringPreferencesKey("discover_hidden")
         val DISCOVER_CUSTOM = stringPreferencesKey("discover_custom")
         val RECIPE_SORT = stringPreferencesKey("recipe_sort")

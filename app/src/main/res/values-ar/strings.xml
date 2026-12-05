@@ -57,6 +57,7 @@
     <string name="review_name">العنوان</string>
     <string name="review_servings">عدد الحصص</string>
     <string name="review_cookbook">كتاب الطبخ / المجموعة</string>
+    <string name="review_source_url">رابط الوصفة</string>
     <string name="review_category">التصنيف</string>
     <string name="review_prep_time">وقت التحضير</string>
     <string name="review_cook_time">وقت الطهي</string>
@@ -657,6 +658,8 @@
     <string name="household_planned_meals">الوجبات المخطط لها</string>
     <string name="household_planned_meals_hint">يجب أن تبقى وجبة واحدة على الأقل مفعّلة.</string>
     <string name="household_multi_dish">عدة أطباق في كل وجبة</string>
+    <string name="household_auto_plan">التخطيط التلقائي</string>
+    <string name="household_auto_plan_hint">يقترح طبقًا لكل يوم جديد</string>
     <!-- Week planner: slots -->
     <string name="mealplan_slot_add">تخطيط</string>
     <string name="shopping_already_on_list">موجود بالفعل في قائمة التسوق — لم تتم إضافة شيء</string>

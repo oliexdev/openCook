@@ -104,6 +104,9 @@ data class HouseholdSettings(
     /** Whether a meal may hold more than one dish (added by hand — the planner still fills
      *  one). null = a peer/server that predates the option → keep the local value. */
     @SerialName("multi_dish_meals") val multiDishMeals: Boolean? = null,
+    /** Whether the planner fills new days of the week plan by itself. null = a peer/server
+     *  that predates the option → keep the local value (default on). */
+    @SerialName("auto_plan") val autoPlan: Boolean? = null,
 )
 
 /** Returned to the device that creates/joins — carries the sync credential. */
