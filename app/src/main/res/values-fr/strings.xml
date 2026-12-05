@@ -58,6 +58,7 @@
     <string name="review_servings">Portions</string>
     <string name="review_cookbook">Livre de recettes / collection</string>
     <string name="review_source_url">Lien vers la recette</string>
+    <string name="review_source_url_invalid">Lien non valide</string>
     <string name="review_category">Catégorie</string>
     <string name="review_prep_time">Temps de préparation</string>
     <string name="review_cook_time">Temps de cuisson</string>

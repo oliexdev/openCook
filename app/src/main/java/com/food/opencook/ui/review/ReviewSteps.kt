@@ -134,6 +134,7 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import com.food.opencook.R
 import com.food.opencook.util.MealTypes
+import com.food.opencook.util.SourceLink
 import com.food.opencook.util.PastedList
 import com.food.opencook.util.RecipeCategories
 import com.food.opencook.ui.theme.Spacing
@@ -213,6 +214,10 @@ fun BasicsStep(
             onValueChange = { v -> viewModel.updateRecipe(index) { it.copy(sourceUrl = v) } },
             label = { Text(stringResource(R.string.review_source_url)) },
             placeholder = { Text("https://") },
+            isError = !SourceLink.isValidInput(recipe.sourceUrl),
+            supportingText = if (SourceLink.isValidInput(recipe.sourceUrl)) null else {
+                { Text(stringResource(R.string.review_source_url_invalid)) }
+            },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
             modifier = Modifier.fillMaxWidth(),

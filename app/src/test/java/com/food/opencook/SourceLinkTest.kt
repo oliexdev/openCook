@@ -53,6 +53,18 @@ class SourceLinkTest {
     }
 
     @Test
+    fun `only a real web address passes the editor`() {
+        assertTrue(SourceLink.isValidInput(""))
+        assertTrue(SourceLink.isValidInput(null))
+        assertTrue(SourceLink.isValidInput("youtube.com/watch?v=x"))
+        assertTrue(SourceLink.isValidInput("https://www.instagram.com/reel/x/"))
+        assertFalse(SourceLink.isValidInput("Oma"))
+        assertFalse(SourceLink.isValidInput("@kochkanal"))
+        assertFalse(SourceLink.isValidInput("my grandma"))
+        assertFalse(SourceLink.isValidInput("ftp://example.org"))
+    }
+
+    @Test
     fun `the source page syncs`() {
         val recipe = RecipeEntity(id = "r", name = "R", sourceUrl = "https://example.org/r", createdAt = 0, updatedAt = 0)
         val field = RecipeMessageEncoder.encode(recipe, emptyList(), emptyList(), null).single { it.column == "sourceUrl" }

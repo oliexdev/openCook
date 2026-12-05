@@ -58,6 +58,7 @@
     <string name="review_servings">عدد الحصص</string>
     <string name="review_cookbook">كتاب الطبخ / المجموعة</string>
     <string name="review_source_url">رابط الوصفة</string>
+    <string name="review_source_url_invalid">رابط غير صالح</string>
     <string name="review_category">التصنيف</string>
     <string name="review_prep_time">وقت التحضير</string>
     <string name="review_cook_time">وقت الطهي</string>

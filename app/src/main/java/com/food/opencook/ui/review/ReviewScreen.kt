@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.food.opencook.R
+import com.food.opencook.util.SourceLink
 import kotlinx.coroutines.launch
 
 @Composable
@@ -130,7 +131,9 @@ fun ReviewScreen(
                 )
                 // Quick-save shortcut for power users / edits: always available, doesn't
                 // require walking through the wizard's last step.
-                TextButton(onClick = { viewModel.save(onSaved) }, enabled = list.isNotEmpty()) {
+                // A link that isn't one would be stored as a dead "https://…": fix it first.
+                val linksValid = list.all { SourceLink.isValidInput(it.sourceUrl) }
+                TextButton(onClick = { viewModel.save(onSaved) }, enabled = list.isNotEmpty() && linksValid) {
                     Text(stringResource(R.string.review_save))
                 }
             }
@@ -141,7 +144,7 @@ fun ReviewScreen(
                     val currentStep = stepByPage[page] ?: WizardStep.BASICS
                     val steps = WizardStep.values()
                     val canAdvance = when (currentStep) {
-                        WizardStep.BASICS -> recipe.name.isNotBlank()
+                        WizardStep.BASICS -> recipe.name.isNotBlank() && SourceLink.isValidInput(recipe.sourceUrl)
                         else -> true
                     }
                     WizardScaffold(

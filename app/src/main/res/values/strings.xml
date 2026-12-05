@@ -58,6 +58,7 @@
     <string name="review_servings">Servings</string>
     <string name="review_cookbook">Cookbook / collection</string>
     <string name="review_source_url">Link to the recipe</string>
+    <string name="review_source_url_invalid">Not a valid link</string>
     <string name="review_category">Category</string>
     <string name="review_prep_time">Prep time</string>
     <string name="review_cook_time">Cook time</string>

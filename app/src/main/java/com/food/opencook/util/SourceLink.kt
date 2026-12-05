@@ -39,4 +39,9 @@ object SourceLink {
         val trimmed = url?.trim().takeUnless { it.isNullOrEmpty() } ?: return null
         return if ("://" in trimmed) trimmed else "https://$trimmed"
     }
+
+    /** Whether the editor may store [input]: empty, or a real web address with a domain.
+     *  "Grandma" or "@cookingchannel" would otherwise turn into a dead "https://grandma". */
+    fun isValidInput(input: String?): Boolean =
+        input.isNullOrBlank() || host(normalize(input))?.contains('.') == true
 }
