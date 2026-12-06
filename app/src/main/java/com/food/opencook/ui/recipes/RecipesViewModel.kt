@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.text.Collator
+import java.text.Normalizer
 import java.time.LocalDate
 
 /** Filter-sheet state: multi-select within a group, AND between groups. Empty = off. */
@@ -70,12 +71,59 @@ data class RecipeFilters(
     /** Where a dish stands in the rotation. Single-select: the three states contradict
      *  each other, so they are one choice rather than three switches. Null = off. */
     val cooked: CookedFilter? = null,
+    /** Selected tags as [recipeTagKey]s; a recipe matches if it carries any of them. */
+    val tags: Set<String> = emptySet(),
 ) {
     /** Number of active filters — drives the badge on the search field's filter icon. */
     val activeCount: Int get() =
-        mealTypes.size + categories.size + cookbooks.size +
+        mealTypes.size + categories.size + cookbooks.size + tags.size +
             (if (likedOnly) 1 else 0) + (if (cookableOnly) 1 else 0) + (if (cooked != null) 1 else 0)
 }
+
+/** Comparison key for a tag: case and Unicode composition don't make a different tag. */
+internal fun recipeTagKey(tag: String): String =
+    Normalizer.normalize(tag.trim().lowercase(), Normalizer.Form.NFC)
+
+/** The tags of one recipe, from the stored newline-joined string. */
+internal fun recipeTags(stored: String?): Sequence<String> =
+    stored.orEmpty().lineSequence().map(String::trim).filter(String::isNotEmpty)
+
+/** One choice in an open-ended filter section (tags, cookbooks): [key] is what the
+ *  filter stores, [label] the first spelling found in the library, [count] how many
+ *  recipes carry it. */
+data class FacetOption(val key: String, val label: String, val count: Int)
+
+/**
+ * Counts [values] (one list per recipe) into options, most-used first, ties alphabetical.
+ * Libraries are long-tailed — a handful of tags or books cover most dishes, many hold a
+ * single recipe — so this order is what lets the sheet show the useful few up front and
+ * keep the rest behind "show all". A recipe counts once per key.
+ */
+private fun facetOptions(values: Sequence<List<String>>, keyOf: (String) -> String): List<FacetOption> {
+    val labels = LinkedHashMap<String, String>()
+    val counts = HashMap<String, Int>()
+    values.forEach { perRecipe ->
+        perRecipe.distinctBy(keyOf).forEach { value ->
+            val key = keyOf(value)
+            labels.getOrPut(key) { value }
+            counts[key] = (counts[key] ?: 0) + 1
+        }
+    }
+    val collator = Collator.getInstance().apply { strength = Collator.SECONDARY }
+    return labels.map { (key, label) -> FacetOption(key, label, counts.getValue(key)) }
+        .sortedWith(
+            compareByDescending<FacetOption> { it.count }
+                .thenComparator { a, b -> collator.compare(a.label, b.label) },
+        )
+}
+
+/** Every tag in the library, keyed by [recipeTagKey]. */
+internal fun countTags(storedTags: Sequence<String?>): List<FacetOption> =
+    facetOptions(storedTags.map { recipeTags(it).toList() }, ::recipeTagKey)
+
+/** Every cookbook in the library, keyed by its exact name (that is what the filter compares). */
+internal fun countCookbooks(cookbooks: Sequence<String?>): List<FacetOption> =
+    facetOptions(cookbooks.map { listOfNotNull(it?.takeIf(String::isNotBlank)) }) { it }
 
 /**
  * The list's filter predicate, extracted as a pure function so the search behavior
@@ -98,7 +146,7 @@ internal object RecipeSearchFilter {
         // or the cookbook the recipe came from.
         val matchesQuery = q.isBlank() ||
             item.recipe.name?.contains(q, ignoreCase = true) == true ||
-            item.recipe.tags?.split("\n")?.any { it.contains(q, ignoreCase = true) } == true ||
+            recipeTags(item.recipe.tags).any { it.contains(q, ignoreCase = true) } ||
             item.ingredients.any { it.name.contains(q, ignoreCase = true) } ||
             item.recipe.cookbook?.contains(q, ignoreCase = true) == true ||
             (item.recipe.category != null && categoryLabel(item.recipe.category).contains(q, ignoreCase = true))
@@ -107,11 +155,13 @@ internal object RecipeSearchFilter {
         val matchesCategory = filters.categories.isEmpty() ||
             filters.categories.any { RecipeCategories.matches(item.recipe.category, it) }
         val matchesCookbook = filters.cookbooks.isEmpty() || item.recipe.cookbook in filters.cookbooks
+        val matchesTags = filters.tags.isEmpty() ||
+            recipeTags(item.recipe.tags).any { recipeTagKey(it) in filters.tags }
         val matchesLiked = !filters.likedOnly || item.recipe.id in likedIds
         val matchesCookable = !filters.cookableOnly || RecipeAvailability.isStocked(item, pantry)
         val matchesCooked = CookedStatus.matches(filters.cooked, item.recipe.lastCookedAt, today)
         return matchesQuery && matchesMeal && matchesCategory && matchesCookbook &&
-            matchesLiked && matchesCookable && matchesCooked
+            matchesLiked && matchesCookable && matchesCooked && matchesTags
     }
 }
 
@@ -141,6 +191,18 @@ class RecipesViewModel @Inject constructor(
     /** Distinct cookbook names present, for the filter chips. */
     val cookbooks: StateFlow<List<String>> = all
         .map { list -> list.mapNotNull { it.recipe.cookbook?.takeIf(String::isNotBlank) }.distinct().sorted() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Cookbooks for the filter sheet, most-used first, with their recipe counts. */
+    val cookbookOptions: StateFlow<List<FacetOption>> = all
+        .map { list -> countCookbooks(list.asSequence().map { it.recipe.cookbook }) }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Tags in the library for the filter sheet, most-used first. */
+    val tagOptions: StateFlow<List<FacetOption>> = all
+        .map { list -> countTags(list.asSequence().map { it.recipe.tags }) }
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Recipes anyone in the household likes — feeds the "favorites only" filter *and* the
@@ -247,6 +309,10 @@ class RecipesViewModel @Inject constructor(
 
     fun toggleCookbook(name: String) = _filters.update {
         it.copy(cookbooks = if (name in it.cookbooks) it.cookbooks - name else it.cookbooks + name)
+    }
+
+    fun toggleTag(key: String) = _filters.update {
+        it.copy(tags = if (key in it.tags) it.tags - key else it.tags + key)
     }
 
     /** The pick screen's "Alle" chip: back to every cookbook. */

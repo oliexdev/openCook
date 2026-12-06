@@ -5,8 +5,12 @@ Everything about getting recipes into openCook and finding them again. All of th
 
 ## Browsing & searching
 
-The **Recipes** screen lists your whole library. Search by name and filter by tag to narrow things
-down. Recipes are grouped into **cookbooks**, so a scanned book stays together.
+The **Recipes** screen lists your whole library. Use the main search to look across recipe titles,
+ingredients and tags. **Filter & sort** narrows the list further. **Cookbooks** and **Tags** come
+from your own library: the most-used ones are shown first with their recipe count, and **Show all**
+lists every entry with a field to narrow it down. Selecting several tags shows recipes with any
+selected tag, subject to the other active filters.
+Recipes are grouped into **cookbooks**, so a scanned book stays together.
 
 Open any recipe for the full view — ingredients, steps and (if present) nutrition — plus quick
 actions: mark as **cooked**, **like** it, add it to the **meal plan**, or delete it.

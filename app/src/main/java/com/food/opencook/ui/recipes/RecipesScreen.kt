@@ -47,6 +47,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Restaurant
@@ -86,6 +88,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -129,6 +132,8 @@ fun RecipesScreen(
     val query by viewModel.query.collectAsStateWithLifecycle()
     val cookbooks by viewModel.cookbooks.collectAsStateWithLifecycle()
     val filters by viewModel.filters.collectAsStateWithLifecycle()
+    val tagOptions by viewModel.tagOptions.collectAsStateWithLifecycle()
+    val cookbookOptions by viewModel.cookbookOptions.collectAsStateWithLifecycle()
     val sort by viewModel.sort.collectAsStateWithLifecycle()
     val gridState = rememberLazyGridState()
     // Set when the user picks another order: the next (re-sorted) list starts at the top,
@@ -261,6 +266,12 @@ fun RecipesScreen(
                         onRemove = { viewModel.toggleCookbook(cookbook) },
                     )
                 }
+                items(filters.tags.toList(), key = { "filter-tag-$it" }) { key ->
+                    ActiveFilterChip(
+                        label = tagOptions.firstOrNull { it.key == key }?.label ?: key,
+                        onRemove = { viewModel.toggleTag(key) },
+                    )
+                }
             }
         }
 
@@ -358,7 +369,8 @@ fun RecipesScreen(
     if (showFilterSheet) {
         FilterSheet(
             filters = filters,
-            cookbooks = cookbooks,
+            cookbooks = cookbookOptions,
+            tags = tagOptions,
             sort = sort,
             onSort = {
                 if (it != sort) {
@@ -369,6 +381,7 @@ fun RecipesScreen(
             onToggleMealType = viewModel::toggleMealType,
             onToggleCategory = viewModel::toggleCategory,
             onToggleCookbook = viewModel::toggleCookbook,
+            onToggleTag = viewModel::toggleTag,
             onLikedOnly = viewModel::setLikedOnly,
             onCookableOnly = viewModel::setCookableOnly,
             onCooked = viewModel::toggleCooked,
@@ -633,12 +646,14 @@ private fun ActiveFilterChip(label: String, onRemove: () -> Unit) {
 @Composable
 private fun FilterSheet(
     filters: RecipeFilters,
-    cookbooks: List<String>,
+    cookbooks: List<FacetOption>,
+    tags: List<FacetOption>,
     sort: RecipeSort,
     onSort: (RecipeSort) -> Unit,
     onToggleMealType: (String) -> Unit,
     onToggleCategory: (String) -> Unit,
     onToggleCookbook: (String) -> Unit,
+    onToggleTag: (String) -> Unit,
     onLikedOnly: (Boolean) -> Unit,
     onCookableOnly: (Boolean) -> Unit,
     onCooked: (CookedFilter) -> Unit,
@@ -718,22 +733,24 @@ private fun FilterSheet(
                 }
             }
 
-            if (cookbooks.isNotEmpty()) {
-                Text(
-                    stringResource(R.string.review_cookbook),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = Spacing.md),
+            if (cookbooks.isNotEmpty() || filters.cookbooks.isNotEmpty()) {
+                LibraryFacet(
+                    title = stringResource(R.string.review_cookbook),
+                    searchHint = stringResource(R.string.recipes_filter_search_cookbooks),
+                    options = cookbooks,
+                    selected = filters.cookbooks,
+                    onToggle = onToggleCookbook,
                 )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    cookbooks.forEach { cookbook ->
-                        FilterChip(
-                            selected = cookbook in filters.cookbooks,
-                            onClick = { onToggleCookbook(cookbook) },
-                            label = { Text(cookbook) },
-                        )
-                    }
-                }
+            }
+
+            if (tags.isNotEmpty() || filters.tags.isNotEmpty()) {
+                LibraryFacet(
+                    title = stringResource(R.string.recipes_filter_tags),
+                    searchHint = stringResource(R.string.recipes_filter_search_tags),
+                    options = tags,
+                    selected = filters.tags,
+                    onToggle = onToggleTag,
+                )
             }
 
             // These two used to sit unlabelled at the foot of the sheet. They are states of
@@ -783,6 +800,93 @@ private fun FilterSheet(
                 }
             }
             Spacer(Modifier.height(Spacing.xl))
+        }
+    }
+}
+
+/** How many options a collapsed library section offers: the most-used ones, enough for a glance. */
+private const val FACET_PREVIEW_COUNT = 8
+
+/**
+ * A filter section whose choices come from the library itself (cookbooks, tags), so it
+ * can grow without bound — unlike the fixed lists (meal type, category, status), which
+ * always show in full. Collapsed it offers the most-used few with their recipe counts;
+ * "show all" opens the full list with a field to narrow it. Selected options stay
+ * visible either way.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LibraryFacet(
+    title: String,
+    searchHint: String,
+    options: List<FacetOption>,
+    selected: Set<String>,
+    onToggle: (String) -> Unit,
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val queryKey = recipeTagKey(query)
+
+    Text(
+        title,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = Spacing.md),
+    )
+    if (expanded) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = { Text(searchHint) },
+            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { query = "" }) {
+                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.search_clear))
+                    }
+                }
+            },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+
+    val shown = when {
+        expanded -> options.filter { queryKey in recipeTagKey(it.label) }
+        // Selected options outside the preview still show, after it, so a pick never vanishes.
+        else -> options.take(FACET_PREVIEW_COUNT) +
+            options.drop(FACET_PREVIEW_COUNT).filter { it.key in selected }
+    }
+    // A selection no recipe carries any more (deleted, retagged) stays removable here.
+    val orphans = selected.filter { key -> options.none { it.key == key } }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        shown.forEach { option ->
+            FilterChip(
+                selected = option.key in selected,
+                onClick = { onToggle(option.key) },
+                label = {
+                    Row {
+                        Text(option.label)
+                        Text(" (${option.count})", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
+            )
+        }
+        orphans.forEach { key ->
+            FilterChip(selected = true, onClick = { onToggle(key) }, label = { Text(key) })
+        }
+    }
+
+    if (options.size > FACET_PREVIEW_COUNT) {
+        TextButton(onClick = {
+            expanded = !expanded
+            if (!expanded) query = ""
+        }) {
+            Text(
+                if (expanded) stringResource(R.string.recipes_filter_show_less)
+                else stringResource(R.string.recipes_filter_show_all, options.size),
+            )
+            Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
         }
     }
 }
