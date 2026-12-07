@@ -24,6 +24,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -74,10 +75,11 @@ fun RecipeCard(
     onLongClick: (() -> Unit)? = null,
     /** Selection mode: null = off, otherwise whether this card is picked. */
     selected: Boolean? = null,
+    horizontal: Boolean = false,
 ) {
     val shape = CardDefaults.shape
     val content: @Composable () -> Unit = {
-        CardContent(title, subtitle, imageModel, liked, imageHeight, selected)
+        CardContent(title, subtitle, imageModel, liked, imageHeight, selected, horizontal)
     }
     val colors = CardDefaults.cardColors(containerColor = containerColor)
     // A picked card is outlined in the primary colour, so the selection reads at a glance
@@ -111,52 +113,67 @@ private fun CardContent(
     liked: Boolean,
     imageHeight: Int,
     selected: Boolean?,
+    horizontal: Boolean,
 ) {
-    Column {
-        Box(Modifier.fillMaxWidth().height(imageHeight.dp)) {
-            if (imageModel != null) {
-                AsyncImage(
-                    model = imageModel,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Box(
-                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Outlined.Restaurant,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(40.dp),
-                    )
-                }
-            }
-            // The very badge the detail screen wears, in the same corner: a dish the household
-            // likes has to be recognisable as the same dish in the list and on its own page.
-            // It used to be a private white-on-black variant here, which read as a different
-            // mark and was the only place in the app painting a colour outside the theme.
-            if (liked) LikedBadge(Modifier.align(Alignment.TopStart))
-            if (selected != null) SelectionMark(selected, Modifier.align(Alignment.TopEnd))
+    if (horizontal) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CardImage(imageModel, liked, null, Modifier.size(72.dp))
+            CardText(title, subtitle, Modifier.weight(1f), titleLines = 2)
+            if (selected != null) SelectionMark(selected)
         }
-        Column(Modifier.padding(Spacing.md)) {
+    } else {
+        Column {
+            CardImage(imageModel, liked, selected, Modifier.fillMaxWidth().height(imageHeight.dp))
+            CardText(title, subtitle)
+        }
+    }
+}
+
+@Composable
+private fun CardImage(imageModel: Any?, liked: Boolean, selected: Boolean?, modifier: Modifier) {
+    Box(modifier) {
+        if (imageModel != null) {
+            AsyncImage(
+                model = imageModel,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Box(
+                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Outlined.Restaurant,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(40.dp),
+                )
+            }
+        }
+        if (liked) LikedBadge(Modifier.align(Alignment.TopStart))
+        if (selected != null) SelectionMark(selected, Modifier.align(Alignment.TopEnd))
+    }
+}
+
+@Composable
+private fun CardText(title: String, subtitle: String?, modifier: Modifier = Modifier, titleLines: Int = 1) {
+    Column(modifier.padding(Spacing.md)) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = titleLines,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (!subtitle.isNullOrBlank()) {
             Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
+                subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (!subtitle.isNullOrBlank()) {
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
         }
     }
 }

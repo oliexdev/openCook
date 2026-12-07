@@ -103,6 +103,9 @@
     <string name="recipes_filter_reset">Restablecer</string>
     <string name="recipes_sort">Ordenar</string>
     <string name="recipes_sort_newest">Más recientes primero</string>
+    <string name="recipes_layout_photo">Vista con fotos. Cambiar a la vista compacta</string>
+    <string name="recipes_layout_compact">Vista compacta. Cambiar a la lista</string>
+    <string name="recipes_layout_list">Vista de lista. Cambiar a la vista con fotos</string>
     <string name="recipes_sort_name">A–Z</string>
     <string name="recipes_filter_liked">Solo favoritas</string>
     <string name="recipes_filter_cookable">Listas para cocinar</string>

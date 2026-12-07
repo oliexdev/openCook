@@ -43,6 +43,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
@@ -51,6 +52,8 @@ import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
@@ -114,6 +117,7 @@ import com.food.opencook.ui.review.MealTypeChips
 import com.food.opencook.ui.scan.AddRecipeSheet
 import com.food.opencook.ui.theme.Spacing
 import com.food.opencook.util.CookedFilter
+import com.food.opencook.util.DurationFormat
 import com.food.opencook.util.MealTypes
 import com.food.opencook.util.RecipeCategories
 import kotlinx.coroutines.launch
@@ -135,6 +139,7 @@ fun RecipesScreen(
     val tagOptions by viewModel.tagOptions.collectAsStateWithLifecycle()
     val cookbookOptions by viewModel.cookbookOptions.collectAsStateWithLifecycle()
     val sort by viewModel.sort.collectAsStateWithLifecycle()
+    val layout by viewModel.layout.collectAsStateWithLifecycle()
     val gridState = rememberLazyGridState()
     // Set when the user picks another order: the next (re-sorted) list starts at the top,
     // otherwise the grid would keep following whichever recipe happened to be first.
@@ -182,6 +187,14 @@ fun RecipesScreen(
                 syncStatus = syncStatus,
                 onSync = appBar::sync,
                 actions = {
+                    val (layoutIcon, layoutLabel) = when (layout) {
+                        RecipeLayout.PHOTO -> Icons.Outlined.PhotoLibrary to R.string.recipes_layout_photo
+                        RecipeLayout.COMPACT -> Icons.Outlined.GridView to R.string.recipes_layout_compact
+                        RecipeLayout.LIST -> Icons.AutoMirrored.Outlined.ViewList to R.string.recipes_layout_list
+                    }
+                    IconButton(onClick = { viewModel.setLayout(layout.next()) }) {
+                        Icon(layoutIcon, contentDescription = stringResource(layoutLabel))
+                    }
                     IconButton(onClick = onAddRecipe) {
                         Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.recipes_add))
                     }
@@ -288,22 +301,34 @@ fun RecipesScreen(
             // Tablet landscape has room for tiles: 1 column on a phone, 2 on a medium width,
             // 3 on a wide tablet. maxWidth measures the real content width (after the nav rail).
             BoxWithConstraints(Modifier.fillMaxSize()) {
-                val cols = when {
-                    maxWidth < 600.dp -> 1
-                    maxWidth < 900.dp -> 2
-                    else -> 3
+                val columns = when (layout) {
+                    RecipeLayout.PHOTO -> GridCells.Fixed(when {
+                        maxWidth < 600.dp -> 1
+                        maxWidth < 900.dp -> 2
+                        else -> 3
+                    })
+                    RecipeLayout.COMPACT -> GridCells.Adaptive(140.dp)
+                    RecipeLayout.LIST -> GridCells.Fixed(1)
                 }
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(cols),
+                    columns = columns,
                     state = gridState,
                     contentPadding = PaddingValues(vertical = Spacing.md),
                     horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                     verticalArrangement = Arrangement.spacedBy(Spacing.md),
                 ) {
                     gridItems(recipes, key = { it.recipe.id }) { recipe ->
+                        val metadata = if (layout == RecipeLayout.LIST) {
+                            val total = recipe.recipe.totalTime?.takeIf { DurationFormat.minutes(it) != null }
+                            listOfNotNull(total?.let(DurationFormat::toHuman), recipe.recipe.cookbook)
+                        } else {
+                            listOfNotNull(recipe.recipe.recipeYield, recipe.recipe.cookbook)
+                        }
                         RecipeCard(
                             title = recipe.recipe.name ?: "—",
-                            subtitle = listOfNotNull(recipe.recipe.recipeYield, recipe.recipe.cookbook).joinToString(" · ").ifBlank { null },
+                            subtitle = metadata.joinToString(" · ").ifBlank { null },
+                            imageHeight = if (layout == RecipeLayout.COMPACT) 105 else 150,
+                            horizontal = layout == RecipeLayout.LIST,
                             imageModel = imageModelFor(recipe.images, baseUrl),
                             liked = recipe.recipe.id in likedIds,
                             // While selecting, a tap picks instead of opening — the usual

@@ -100,6 +100,9 @@
     <string name="recipes_filter_reset">Zurücksetzen</string>
     <string name="recipes_sort">Sortieren</string>
     <string name="recipes_sort_newest">Neueste zuerst</string>
+    <string name="recipes_layout_photo">Fotoansicht. Zur Kompaktansicht wechseln</string>
+    <string name="recipes_layout_compact">Kompaktansicht. Zur Listenansicht wechseln</string>
+    <string name="recipes_layout_list">Listenansicht. Zur Fotoansicht wechseln</string>
     <string name="recipes_sort_name">A–Z</string>
     <string name="recipes_filter_liked">Nur Favoriten</string>
     <string name="recipes_filter_cookable">Jetzt kochbar</string>
