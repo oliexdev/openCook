@@ -177,10 +177,13 @@ class ShoppingListViewModel @Inject constructor(
 
     /**
      * "Brauch ich doch": a pantry item wrongly covered this recipe ingredient. Teach the
-     * household that the two are not the same product — the item leaves the skip chip and
-     * returns to the visible list, and stays there on future lists.
+     * household that the two are not the same product, so future lists keep it too — and mark
+     * this line manual so it returns to the visible list right away. The manual mark is what
+     * makes it work when both carry the same name (pantry "Milch" vs recipe "Milch"), where
+     * there is no distinction to learn (#56).
      */
     fun keepAnyway(skipped: SkippedItemUi) = viewModelScope.launch {
         ingredientLinkRepository.learnDistinct(skipped.text, skipped.pantryName)
+        repository.markManual(skipped.itemId)
     }
 }

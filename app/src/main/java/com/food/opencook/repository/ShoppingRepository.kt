@@ -108,7 +108,8 @@ class ShoppingRepository @Inject constructor(
 
         // Consolidate into an existing open item of the same name. Same unit (or
         // both unit-less) → sum the numbers (400 g + 100 g = 500 g). Different
-        // units can't be summed → keep the existing entry unchanged. The single
+        // units can't be summed → keep the existing quantity, but still latch [manual]
+        // (otherwise a hand-add onto a pantry-hidden "200 ml Milch" stays hidden, #56). The single
         // [sourceRecipeId] provenance stays with whichever dish contributed first,
         // but every contributing dish accumulates in [sourceRecipeIds] for the label,
         // and a manual touch latches [manual] on so the line beats the pantry cover.
@@ -134,6 +135,7 @@ class ShoppingRepository @Inject constructor(
                 sourceRecipeIds = mergeSources(existing.sourceRecipeIds, sourceRecipeId),
                 updatedAt = now,
             )
+            manual && !existing.manual -> existing.copy(manual = true, updatedAt = now)
             else -> existing // different units — leave as is
         }
         shoppingDao.upsert(item)
@@ -208,6 +210,15 @@ class ShoppingRepository @Inject constructor(
     suspend fun setChecked(id: String, checked: Boolean) {
         val item = shoppingDao.getById(id) ?: return
         val updated = item.copy(checked = checked, updatedAt = System.currentTimeMillis())
+        shoppingDao.upsert(updated)
+        messageRecorder.record(ShoppingMessageEncoder.encode(updated))
+    }
+
+    /** Mark a line as wanted by hand, so the pantry no longer hides it ("Need it anyway", #56). */
+    suspend fun markManual(id: String) {
+        val item = shoppingDao.getById(id) ?: return
+        if (item.manual) return
+        val updated = item.copy(manual = true, updatedAt = System.currentTimeMillis())
         shoppingDao.upsert(updated)
         messageRecorder.record(ShoppingMessageEncoder.encode(updated))
     }

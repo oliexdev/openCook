@@ -148,6 +148,29 @@ class ShoppingConsolidationTest {
         assertEquals(500.0, item.quantity!!, 0.0001)
     }
 
+    /** #56: pantry "add to list" onto a pantry-hidden recipe line with another unit. */
+    @Test
+    fun `a manual add latches manual even when the units differ`() = runTest {
+        val dao = InMemoryShoppingDao()
+        val r = repo(dao, InMemoryPantryDao("Milch"))
+        r.addItem("Milch", quantity = 200.0, unit = "ml", sourceRecipeId = "r1") // hidden by pantry
+        r.addItem("Milch", manual = true)
+        val item = dao.items.single()
+        assertTrue(item.manual)
+        assertEquals(200.0, item.quantity!!, 0.0001)
+        assertEquals("ml", item.unit)
+    }
+
+    /** #56: "Need it anyway" must un-hide a line even when pantry and recipe share the name. */
+    @Test
+    fun `markManual un-hides a pantry-covered recipe line`() = runTest {
+        val dao = InMemoryShoppingDao()
+        val r = repo(dao, InMemoryPantryDao("Milch"))
+        r.addItem("Milch", quantity = 200.0, unit = "ml", sourceRecipeId = "r1")
+        r.markManual(dao.items.single().id)
+        assertTrue(dao.items.single().manual)
+    }
+
     /** A dish for the add paths. */
     private fun recipe(id: String, vararg ingredients: Pair<String, Double>): RecipeWithDetails =
         RecipeWithDetails(
