@@ -187,9 +187,9 @@ fun RecipesScreen(
                 },
                 syncStatus = syncStatus,
                 onSync = appBar::sync,
-                // Leftmost, ahead of the sync status: the view switch is a setting of this
-                // list, not a filter — so it lives in the bar, not in the filter sheet.
-                leadingActions = {
+                actions = {
+                    // The view switch is a setting of this list, not a filter — so it lives
+                    // in the bar, not in the filter sheet.
                     storedLayout?.let { current ->
                         val (layoutIcon, layoutLabel) = when (current) {
                             RecipeLayout.PHOTO -> Icons.Outlined.PhotoLibrary to R.string.recipes_layout_photo
@@ -200,8 +200,6 @@ fun RecipesScreen(
                             Icon(layoutIcon, contentDescription = stringResource(layoutLabel))
                         }
                     }
-                },
-                actions = {
                     IconButton(onClick = onAddRecipe) {
                         Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.recipes_add))
                     }

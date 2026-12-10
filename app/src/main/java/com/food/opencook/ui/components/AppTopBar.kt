@@ -60,7 +60,7 @@ import kotlin.math.roundToInt
 
 /**
  * The unified top bar for the main (shell) screens: a title plus the shared sync
- * status indicator (after any [leadingActions]), then any screen-specific [actions]. Full-screen routes keep
+ * status indicator, then any screen-specific [actions]. Full-screen routes keep
  * their own back-bar and do not use this.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -70,14 +70,11 @@ fun AppTopBar(
     syncStatus: SyncStatus,
     onSync: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
-    /** Screen-specific actions placed before the sync status indicator. */
-    leadingActions: @Composable RowScope.() -> Unit = {},
 ) {
     Column {
         TopAppBar(
             title = { Text(title) },
             actions = {
-                leadingActions()
                 SyncStatusIcon(syncStatus, onSync)
                 actions()
             },
