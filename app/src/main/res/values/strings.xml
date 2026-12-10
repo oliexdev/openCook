@@ -101,6 +101,9 @@
     <string name="recipes_filter_reset">Reset</string>
     <string name="recipes_sort">Sort</string>
     <string name="recipes_sort_newest">Newest first</string>
+    <string name="recipes_layout_photo">Photo view. Switch to compact view</string>
+    <string name="recipes_layout_compact">Compact view. Switch to list view</string>
+    <string name="recipes_layout_list">List view. Switch to photo view</string>
     <string name="recipes_sort_name">A–Z</string>
     <string name="recipes_filter_liked">Favorites only</string>
     <string name="recipes_filter_cookable">Cookable now</string>

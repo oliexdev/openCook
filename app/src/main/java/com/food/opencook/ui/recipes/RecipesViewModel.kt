@@ -80,6 +80,19 @@ data class RecipeFilters(
             (if (likedOnly) 1 else 0) + (if (cookableOnly) 1 else 0) + (if (cooked != null) 1 else 0)
 }
 
+enum class RecipeLayout {
+    PHOTO,
+    COMPACT,
+    LIST,
+    ;
+
+    fun next(): RecipeLayout = entries[(ordinal + 1) % entries.size]
+
+    companion object {
+        fun fromStored(value: String?): RecipeLayout = entries.firstOrNull { it.name == value } ?: PHOTO
+    }
+}
+
 /** Comparison key for a tag: case and Unicode composition don't make a different tag. */
 internal fun recipeTagKey(tag: String): String =
     Normalizer.normalize(tag.trim().lowercase(), Normalizer.Form.NFC)
@@ -214,6 +227,15 @@ class RecipesViewModel @Inject constructor(
     val sort: StateFlow<RecipeSort> = settings.recipeSort
         .map(RecipeSort::fromStored)
         .stateIn(viewModelScope, SharingStarted.Eagerly, RecipeSort.NEWEST)
+
+    /** Null until the stored choice is read, so a list-view user never sees photo cards flash first. */
+    val layout: StateFlow<RecipeLayout?> = settings.recipeLayout
+        .map(RecipeLayout::fromStored)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun setLayout(value: RecipeLayout) {
+        viewModelScope.launch { settings.setRecipeLayout(value.name) }
+    }
 
     private val filtered = combine(all, _query, _filters, likedIds, pantryNames) { list, q, filters, liked, pantry ->
         list.filter { item ->

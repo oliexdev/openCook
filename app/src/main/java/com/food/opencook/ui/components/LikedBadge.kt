@@ -42,17 +42,21 @@ import com.food.opencook.R
  * mark means the same thing wherever a dish shows up.
  */
 @Composable
-fun LikedBadge(modifier: Modifier = Modifier) {
+fun LikedBadge(
+    modifier: Modifier = Modifier,
+    /** Scaled down for a thumbnail, where the full badge would cover most of the photo. */
+    small: Boolean = false,
+) {
     Surface(
         shape = CircleShape,
         color = MaterialTheme.colorScheme.background,
-        modifier = modifier.padding(10.dp),
+        modifier = modifier.padding(if (small) 4.dp else 10.dp),
     ) {
         Icon(
             Icons.Filled.Favorite,
             contentDescription = stringResource(R.string.recipe_liked_label),
             tint = MaterialTheme.colorScheme.error,
-            modifier = Modifier.padding(7.dp).size(18.dp),
+            modifier = Modifier.padding(if (small) 3.dp else 7.dp).size(if (small) 12.dp else 18.dp),
         )
     }
 }

@@ -103,6 +103,9 @@
     <string name="recipes_filter_reset">Réinitialiser</string>
     <string name="recipes_sort">Trier</string>
     <string name="recipes_sort_newest">Plus récentes</string>
+    <string name="recipes_layout_photo">Vue photo. Passer à la vue compacte</string>
+    <string name="recipes_layout_compact">Vue compacte. Passer à la liste</string>
+    <string name="recipes_layout_list">Vue liste. Passer à la vue photo</string>
     <string name="recipes_sort_name">A–Z</string>
     <string name="recipes_filter_liked">Favoris uniquement</string>
     <string name="recipes_filter_cookable">Peut être cuisinée maintenant</string>

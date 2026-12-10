@@ -115,6 +115,12 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[RECIPE_SORT] = key }
     }
 
+    val recipeLayout: Flow<String?> = pref { it[RECIPE_LAYOUT] }
+
+    suspend fun setRecipeLayout(key: String) {
+        dataStore.edit { it[RECIPE_LAYOUT] = key }
+    }
+
     suspend fun setLocalOnly(enabled: Boolean) {
         dataStore.edit { it[LOCAL_ONLY] = enabled }
     }
@@ -352,6 +358,7 @@ class SettingsRepository @Inject constructor(
         val DISCOVER_HIDDEN = stringPreferencesKey("discover_hidden")
         val DISCOVER_CUSTOM = stringPreferencesKey("discover_custom")
         val RECIPE_SORT = stringPreferencesKey("recipe_sort")
+        val RECIPE_LAYOUT = stringPreferencesKey("recipe_layout")
     }
 }
 

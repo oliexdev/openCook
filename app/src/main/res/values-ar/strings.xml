@@ -109,6 +109,9 @@
     <string name="recipes_filter_reset">إعادة ضبط</string>
     <string name="recipes_sort">ترتيب</string>
     <string name="recipes_sort_newest">الأحدث أولًا</string>
+    <string name="recipes_layout_photo">عرض الصور. التبديل إلى العرض المدمج</string>
+    <string name="recipes_layout_compact">العرض المدمج. التبديل إلى القائمة</string>
+    <string name="recipes_layout_list">عرض القائمة. التبديل إلى عرض الصور</string>
     <string name="recipes_sort_name">الاسم (أ–ي)</string>
     <string name="recipes_filter_liked">المفضلة فقط</string>
     <string name="recipes_filter_cookable">يمكن طهيها الآن</string>
