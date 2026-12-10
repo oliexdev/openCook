@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material3.Card
@@ -48,10 +47,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.food.opencook.ui.theme.Spacing
+
+/** How a [RecipeCard] arranges photo and text. */
+enum class RecipeCardStyle {
+    /** Full-width photo of `imageHeight` above the text — the default card. */
+    PHOTO,
+
+    /** Smaller photo for a dense grid; the title gets two lines, as the tile is narrow. */
+    COMPACT,
+
+    /** Thumbnail beside the text, one recipe per row. */
+    ROW,
+}
+
+private const val COMPACT_IMAGE_HEIGHT = 105
+private val ROW_THUMBNAIL = 72.dp
 
 /**
  * Photo-forward recipe card: large image (with a warm placeholder + heart overlay when
@@ -66,6 +81,7 @@ fun RecipeCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     liked: Boolean = false,
+    /** Photo height for [RecipeCardStyle.PHOTO]; the other styles size their own. */
     imageHeight: Int = 150,
     /** Override the card's ground — used to lift one card out of an otherwise uniform list. */
     containerColor: Color = MaterialTheme.colorScheme.surfaceVariant,
@@ -75,11 +91,11 @@ fun RecipeCard(
     onLongClick: (() -> Unit)? = null,
     /** Selection mode: null = off, otherwise whether this card is picked. */
     selected: Boolean? = null,
-    horizontal: Boolean = false,
+    style: RecipeCardStyle = RecipeCardStyle.PHOTO,
 ) {
     val shape = CardDefaults.shape
     val content: @Composable () -> Unit = {
-        CardContent(title, subtitle, imageModel, liked, imageHeight, selected, horizontal)
+        CardContent(title, subtitle, imageModel, liked, imageHeight, selected, style)
     }
     val colors = CardDefaults.cardColors(containerColor = containerColor)
     // A picked card is outlined in the primary colour, so the selection reads at a glance
@@ -113,16 +129,20 @@ private fun CardContent(
     liked: Boolean,
     imageHeight: Int,
     selected: Boolean?,
-    horizontal: Boolean,
+    style: RecipeCardStyle,
 ) {
-    if (horizontal) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CardImage(imageModel, liked, null, Modifier.size(72.dp))
+    when (style) {
+        RecipeCardStyle.ROW -> Row(verticalAlignment = Alignment.CenterVertically) {
+            CardImage(imageModel, liked, selected = null, Modifier.size(ROW_THUMBNAIL), smallBadge = true)
             CardText(title, subtitle, Modifier.weight(1f), titleLines = 2)
             if (selected != null) SelectionMark(selected)
         }
-    } else {
-        Column {
+        RecipeCardStyle.COMPACT -> Column {
+            CardImage(imageModel, liked, selected, Modifier.fillMaxWidth().height(COMPACT_IMAGE_HEIGHT.dp))
+            // Always two lines, so the tiles of a grid row end at the same height.
+            CardText(title, subtitle, titleLines = 2, titleStyle = MaterialTheme.typography.titleSmall, minTitleLines = 2)
+        }
+        RecipeCardStyle.PHOTO -> Column {
             CardImage(imageModel, liked, selected, Modifier.fillMaxWidth().height(imageHeight.dp))
             CardText(title, subtitle)
         }
@@ -130,7 +150,13 @@ private fun CardContent(
 }
 
 @Composable
-private fun CardImage(imageModel: Any?, liked: Boolean, selected: Boolean?, modifier: Modifier) {
+private fun CardImage(
+    imageModel: Any?,
+    liked: Boolean,
+    selected: Boolean?,
+    modifier: Modifier,
+    smallBadge: Boolean = false,
+) {
     Box(modifier) {
         if (imageModel != null) {
             AsyncImage(
@@ -152,18 +178,26 @@ private fun CardImage(imageModel: Any?, liked: Boolean, selected: Boolean?, modi
                 )
             }
         }
-        if (liked) LikedBadge(Modifier.align(Alignment.TopStart))
+        if (liked) LikedBadge(Modifier.align(Alignment.TopStart), small = smallBadge)
         if (selected != null) SelectionMark(selected, Modifier.align(Alignment.TopEnd))
     }
 }
 
 @Composable
-private fun CardText(title: String, subtitle: String?, modifier: Modifier = Modifier, titleLines: Int = 1) {
+private fun CardText(
+    title: String,
+    subtitle: String?,
+    modifier: Modifier = Modifier,
+    titleLines: Int = 1,
+    minTitleLines: Int = 1,
+    titleStyle: TextStyle = MaterialTheme.typography.titleMedium,
+) {
     Column(modifier.padding(Spacing.md)) {
         Text(
             title,
-            style = MaterialTheme.typography.titleMedium,
+            style = titleStyle,
             maxLines = titleLines,
+            minLines = minTitleLines,
             overflow = TextOverflow.Ellipsis,
         )
         if (!subtitle.isNullOrBlank()) {

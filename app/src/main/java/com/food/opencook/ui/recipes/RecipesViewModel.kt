@@ -228,9 +228,10 @@ class RecipesViewModel @Inject constructor(
         .map(RecipeSort::fromStored)
         .stateIn(viewModelScope, SharingStarted.Eagerly, RecipeSort.NEWEST)
 
-    val layout: StateFlow<RecipeLayout> = settings.recipeLayout
+    /** Null until the stored choice is read, so a list-view user never sees photo cards flash first. */
+    val layout: StateFlow<RecipeLayout?> = settings.recipeLayout
         .map(RecipeLayout::fromStored)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, RecipeLayout.PHOTO)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     fun setLayout(value: RecipeLayout) {
         viewModelScope.launch { settings.setRecipeLayout(value.name) }
