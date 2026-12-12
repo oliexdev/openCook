@@ -1,0 +1,5 @@
+* Recipes: choose between photo, compact and list view.
+* Filter recipes by tag; your most-used cookbooks and tags come first.
+* Recipe editor: pick a cookbook and add a link to the original.
+* Meal plan: turn automatic planning on or off; dishes you place by hand stay put.
+* Fixes: pantry items return to the shopping list again, the filter sheet scrolls.
