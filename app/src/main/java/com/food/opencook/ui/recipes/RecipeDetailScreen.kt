@@ -123,6 +123,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.food.opencook.ui.components.ShareOptionRow
+import com.food.opencook.ui.components.MessageShareRow
+import com.food.opencook.ui.components.ShareSheetTitle
+import com.food.opencook.ui.components.shareText
+import com.food.opencook.data.export.MessageText
 import androidx.compose.material.icons.outlined.WavingHand
 import androidx.compose.runtime.key
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -454,8 +459,19 @@ fun RecipeDetailScreen(
     }
 
     if (showExportSheet) {
+        val messageLabels = MessageText.RecipeLabels(
+            ingredients = stringResource(R.string.review_ingredients),
+            instructions = stringResource(R.string.review_instructions),
+            servingsTemplate = stringResource(R.string.wizard_summary_servings),
+        )
         ExportSheet(
             onDismiss = { showExportSheet = false },
+            onMessage = {
+                showExportSheet = false
+                recipe?.let { data ->
+                    shareText(context, MessageText.recipe(data, targetServings, messageLabels), data.recipe.name)
+                }
+            },
             onMarkdown = {
                 showExportSheet = false
                 exportMarkdownLauncher.launch(viewModel.suggestedFileName(ExportFormat.MARKDOWN))
@@ -497,23 +513,20 @@ fun RecipeDetailScreen(
     }
 }
 
-/** Format picker for the single-recipe export — one row per file format. */
+/** The recipe's share sheet: as a chat message, or as a file (Markdown, schema.org JSON). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ExportSheet(onDismiss: () -> Unit, onMarkdown: () -> Unit, onJson: () -> Unit) {
+private fun ExportSheet(onDismiss: () -> Unit, onMessage: () -> Unit, onMarkdown: () -> Unit, onJson: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Text(
-            stringResource(R.string.recipe_export_title),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm),
-        )
-        ExportRow(
+        ShareSheetTitle(stringResource(R.string.recipe_export_title))
+        MessageShareRow(onMessage)
+        ShareOptionRow(
             icon = Icons.Outlined.Description,
             title = R.string.recipe_export_markdown_title,
             description = R.string.recipe_export_markdown_desc,
             onClick = onMarkdown,
         )
-        ExportRow(
+        ShareOptionRow(
             icon = Icons.Outlined.DataObject,
             title = R.string.recipe_export_json_title,
             description = R.string.recipe_export_json_desc,
@@ -521,22 +534,6 @@ private fun ExportSheet(onDismiss: () -> Unit, onMarkdown: () -> Unit, onJson: (
         )
         Spacer(Modifier.height(Spacing.lg))
     }
-}
-
-@Composable
-private fun ExportRow(
-    icon: ImageVector,
-    @androidx.annotation.StringRes title: Int,
-    @androidx.annotation.StringRes description: Int,
-    onClick: () -> Unit,
-) {
-    ListItem(
-        leadingContent = { Icon(icon, contentDescription = null) },
-        headlineContent = { Text(stringResource(title)) },
-        supportingContent = { Text(stringResource(description)) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable(onClick = onClick),
-    )
 }
 
 /** The dish image (or a warm placeholder) with the liked/cooked status badges. */

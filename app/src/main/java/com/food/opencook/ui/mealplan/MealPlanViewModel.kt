@@ -50,6 +50,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import javax.inject.Inject
+import com.food.opencook.util.DurationFormat
+import com.food.opencook.data.export.RecipeExporter
 
 data class PlannedRecipe(
     val entryId: String,
@@ -99,6 +101,7 @@ class MealPlanViewModel @Inject constructor(
     private val pantryRepository: PantryRepository,
     private val settingsRepository: SettingsRepository,
     private val syncTrigger: SyncTrigger,
+    private val recipeExporter: RecipeExporter,
 ) : ViewModel() {
 
     private val labelFormat = DateLabels.weekdayDayMonth()
@@ -110,6 +113,23 @@ class MealPlanViewModel @Inject constructor(
     val todayKey: StateFlow<String> = _today
         .map(LocalDate::toString)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), _today.value.toString())
+
+    /** What the plan's Markdown table shows besides the name: a thumbnail data URI (null
+     *  without a local photo) and the total time. */
+    data class DishExtras(val image: String?, val time: String?)
+
+    /** [DishExtras] by recipe id. Decoding photos is slow, so it runs off the main thread. */
+    suspend fun dishExtras(recipeIds: Collection<String>): Map<String, DishExtras> =
+        withContext(Dispatchers.IO) {
+            recipeIds.toSet().mapNotNull { id ->
+                recipeRepository.getRecipeOnce(id)?.let { details ->
+                    id to DishExtras(
+                        image = recipeExporter.thumbnailDataUri(details),
+                        time = DurationFormat.toHuman(details.recipe.totalTime).takeIf { it.isNotBlank() },
+                    )
+                }
+            }.toMap()
+        }
 
     /** Re-centre the window on the actual current date; called when the screen is resumed. */
     fun refreshToday() {

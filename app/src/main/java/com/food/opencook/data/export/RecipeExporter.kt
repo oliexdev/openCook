@@ -96,14 +96,14 @@ class RecipeExporter @Inject constructor(
     private fun renderJson(details: RecipeWithDetails): String =
         prettyJson.encodeToString(
             RecipeDto.serializer(),
-            RecipeDtoEncoder.encode(details, imageRef = imageDataUri(details, banner = false)),
+            RecipeDtoEncoder.encode(details, imageRef = imageDataUri(details, cropRatio = null)),
         ) + "\n"
 
     private fun renderMarkdown(details: RecipeWithDetails): String =
         RecipeMarkdown.render(
             details = details,
             labels = labels(),
-            imageDataUri = imageDataUri(details, banner = true),
+            imageDataUri = imageDataUri(details, cropRatio = BANNER_RATIO),
             exportDate = LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
         )
 
@@ -132,17 +132,28 @@ class RecipeExporter @Inject constructor(
     )
 
     /**
-     * The primary photo as a `data:image/jpeg;base64,…` URI, downscaled to at most
-     * [MAX_IMAGE_DIM] px on its long side so the document stays a few hundred KB. Null
-     * when the recipe has no local image bytes (e.g. synced in but never downloaded).
-     *
-     * [banner] center-crops to the [BANNER_RATIO] strip the detail screen's header uses:
-     * right for Markdown, where the photo has to render as a banner in every viewer and a
-     * portrait shot must never unroll to full height. **Wrong for JSON** — that file is a
-     * transfer format, and cropping there would permanently cut the top and bottom off the
-     * photo the moment someone imports it back.
+     * A small square thumbnail of the primary photo as a data URI, for lists of dishes (the
+     * meal plan's Markdown). [THUMB_DIM] px, shown at half that size or less, so a sharp picture
+     * costs only a few KB per dish. Null when the recipe has no local image bytes.
      */
-    private fun imageDataUri(details: RecipeWithDetails, banner: Boolean): String? {
+    fun thumbnailDataUri(details: RecipeWithDetails): String? =
+        imageDataUri(details, cropRatio = 1f, maxDim = THUMB_DIM)
+
+    /**
+     * The primary photo as a `data:image/jpeg;base64,…` URI, downscaled to at most [maxDim]
+     * px on its long side so the document stays small. Null when the recipe has no local
+     * image bytes (e.g. synced in but never downloaded).
+     *
+     * [cropRatio] (width:height) center-crops first: [BANNER_RATIO] for Markdown, where the
+     * photo has to render as a banner in every viewer and a portrait shot must never unroll
+     * to full height. **Null for JSON** — that file is a transfer format, and cropping there
+     * would permanently cut the top and bottom off the photo the moment someone imports it back.
+     */
+    private fun imageDataUri(
+        details: RecipeWithDetails,
+        cropRatio: Float?,
+        maxDim: Int = MAX_IMAGE_DIM,
+    ): String? {
         val file = primaryImageFile(details) ?: return null
         return runCatching {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -151,13 +162,13 @@ class RecipeExporter @Inject constructor(
 
             // Power-of-two sampling close to the target, then crop + exact scale.
             var sample = 1
-            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_IMAGE_DIM) sample *= 2
+            while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxDim) sample *= 2
             val options = BitmapFactory.Options().apply { inSampleSize = sample }
             val decoded = file.inputStream().use { BitmapFactory.decodeStream(it, null, options) }
                 ?: return null
 
-            val framed = if (banner) centerCropToBanner(decoded) else decoded
-            val bitmap = downscale(framed, banner)
+            val framed = if (cropRatio != null) centerCrop(decoded, cropRatio) else decoded
+            val bitmap = downscale(framed, maxDim)
             val bytes = ByteArrayOutputStream().use { buffer ->
                 bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, buffer)
                 bitmap.recycle()
@@ -167,16 +178,16 @@ class RecipeExporter @Inject constructor(
         }.getOrNull()
     }
 
-    /** Center-crop to the banner strip (same framing as ContentScale.Crop in the app). */
-    private fun centerCropToBanner(decoded: Bitmap): Bitmap {
+    /** Center-crop to [ratio] (same framing as ContentScale.Crop in the app). */
+    private fun centerCrop(decoded: Bitmap, ratio: Float): Bitmap {
         val cropWidth: Int
         val cropHeight: Int
-        if (decoded.width.toFloat() / decoded.height >= BANNER_RATIO) {
+        if (decoded.width.toFloat() / decoded.height >= ratio) {
             cropHeight = decoded.height
-            cropWidth = (decoded.height * BANNER_RATIO).toInt().coerceAtMost(decoded.width)
+            cropWidth = (decoded.height * ratio).toInt().coerceAtMost(decoded.width)
         } else {
             cropWidth = decoded.width
-            cropHeight = (decoded.width / BANNER_RATIO).toInt().coerceAtMost(decoded.height)
+            cropHeight = (decoded.width / ratio).toInt().coerceAtMost(decoded.height)
         }
         return Bitmap.createBitmap(
             decoded,
@@ -187,15 +198,13 @@ class RecipeExporter @Inject constructor(
         ).also { if (it !== decoded) decoded.recycle() }
     }
 
-    /** Cap the long side at [MAX_IMAGE_DIM]; a banner keeps its fixed ratio, an uncropped
-     *  photo keeps its own so nothing is distorted. */
-    private fun downscale(source: Bitmap, banner: Boolean): Bitmap {
+    /** Cap the long side at [maxDim], keeping the (possibly cropped) aspect ratio. */
+    private fun downscale(source: Bitmap, maxDim: Int): Bitmap {
         val longSide = maxOf(source.width, source.height)
-        if (longSide <= MAX_IMAGE_DIM) return source
-        val scale = MAX_IMAGE_DIM.toFloat() / longSide
-        val width = if (banner) MAX_IMAGE_DIM else (source.width * scale).toInt().coerceAtLeast(1)
-        val height = if (banner) (MAX_IMAGE_DIM / BANNER_RATIO).toInt().coerceAtLeast(1)
-        else (source.height * scale).toInt().coerceAtLeast(1)
+        if (longSide <= maxDim) return source
+        val scale = maxDim.toFloat() / longSide
+        val width = (source.width * scale).toInt().coerceAtLeast(1)
+        val height = (source.height * scale).toInt().coerceAtLeast(1)
         return Bitmap.createScaledBitmap(source, width, height, true)
             .also { if (it !== source) source.recycle() }
     }
@@ -211,6 +220,9 @@ class RecipeExporter @Inject constructor(
     companion object {
         private const val MAX_IMAGE_DIM = 1024
         private const val JPEG_QUALITY = 80
+
+        /** Thumbnail edge in px — rendered at up to 56 px, so sharp on high-density screens. */
+        private const val THUMB_DIM = 112
 
         /** Banner width:height — a slim strip that heads the document without dominating it. */
         private const val BANNER_RATIO = 3.0f

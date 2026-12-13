@@ -192,6 +192,7 @@
     <string name="search_no_results">No results</string>
     <string name="shopping_add_hint">Add item…</string>
     <string name="shopping_add">Add</string>
+    <string name="shopping_share">Share list</string>
     <string name="shopping_empty">Your shopping list is empty. Add items or pull in a recipe\'s ingredients.</string>
     <string name="shopping_delete">Remove</string>
     <string name="shopping_all_bought_title">All bought 🎉</string>
@@ -264,6 +265,7 @@
 
     <!-- Meal plan -->
     <string name="mealplan_title">Meal plan</string>
+    <string name="mealplan_share">Share plan</string>
     <string name="mealplan_to_shopping">Generate shopping list</string>
     <string name="mealplan_pick_recipe">Choose recipe</string>
     <string name="mealplan_suggestion">Suggestion</string>
@@ -502,8 +504,26 @@
     <string name="recipe_meta_cook">Cook %1$s</string>
 
     <!-- Single-recipe export (detail screen share sheet) -->
-    <string name="recipe_export">Export</string>
-    <string name="recipe_export_title">Export recipe</string>
+    <string name="recipe_export">Share</string>
+    <string name="recipe_export_title">Share recipe</string>
+    <string name="recipe_share_message_title">As a message</string>
+    <string name="recipe_share_message_desc">Plain text for WhatsApp, Signal, SMS or mail — readable on any phone.</string>
+    <string name="share_markdown_list_desc">Checklist as a text file — for notes apps like Obsidian.</string>
+    <string name="share_markdown_plan_desc">Text file for notes apps like Obsidian.</string>
+    <string name="share_saved">Saved.</string>
+    <string name="share_md_day">Day</string>
+    <string name="share_md_dish">Dish</string>
+    <string name="share_md_time">Time</string>
+    <string name="share_md_nothing_planned">nothing planned</string>
+    <string name="share_md_for">For: %1$s</string>
+    <plurals name="share_md_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <plurals name="share_md_dishes">
+        <item quantity="one">%1$d dish</item>
+        <item quantity="other">%1$d dishes</item>
+    </plurals>
     <string name="recipe_export_markdown_title">Markdown (.md)</string>
     <string name="recipe_export_markdown_desc">Readable text file with embedded photo — for notes apps like Obsidian.</string>
     <string name="recipe_export_json_title">Recipe file (.json)</string>

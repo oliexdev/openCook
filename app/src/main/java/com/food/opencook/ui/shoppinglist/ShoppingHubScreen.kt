@@ -29,6 +29,21 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
+import java.time.LocalDate
+import java.time.format.FormatStyle
+import java.time.format.DateTimeFormatter
+import androidx.compose.ui.platform.LocalResources
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import com.food.opencook.ui.components.rememberMarkdownSaver
+import com.food.opencook.ui.components.ShareSheet
+import com.food.opencook.util.Numbers
+import com.food.opencook.util.GroceryCategory
+import com.food.opencook.util.GroceryCategories
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.outlined.Share
+import com.food.opencook.ui.components.shareText
+import com.food.opencook.data.export.MessageText
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -100,7 +115,61 @@ fun ShoppingHubScreen(
     val appBar: AppBarViewModel = hiltViewModel()
     val syncStatus by appBar.status.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
+
+    // "Share list": the open items as a chat message, by aisle like on screen — for whoever
+    // is in the shop when the list can't sync there (it only syncs at home).
+    val context = LocalContext.current
+    val shoppingItems by shoppingVm.items.collectAsStateWithLifecycle()
+    val overrides by shoppingVm.overrides.collectAsStateWithLifecycle()
+    val shoppingTitle = stringResource(R.string.segment_shopping)
+    val aisleLabels = GroceryCategory.entries.associateWith { stringResource(it.labelRes) }
+    val openItems = shoppingItems.filter { !it.item.checked }
+    var showShareSheet by remember { mutableStateOf(false) }
+    val savedMsg = stringResource(R.string.share_saved)
+    val saveFailedMsg = stringResource(R.string.recipe_export_failed)
+    val saveMarkdown = rememberMarkdownSaver { ok -> scope.launch { snackbar.showSnackbar(if (ok) savedMsg else saveFailedMsg) } }
+    fun listSections(): List<MessageText.Section> =
+        GroceryCategories.sections(
+            openItems.groupBy { GroceryCategories.categorize(it.item.text, overrides) },
+            includeEmpty = false,
+        ).map { (aisle, rows) ->
+            MessageText.Section(
+                title = aisleLabels.getValue(aisle),
+                icon = aisle.emoji,
+                lines = rows.map { row ->
+                    val amount = listOfNotNull(Numbers.formatQuantity(row.item.quantity), row.item.unit?.takeIf { it.isNotBlank() })
+                    MessageText.Line(amount.joinToString(" ").ifEmpty { null }, row.item.text)
+                },
+            )
+        }
+    val res = LocalResources.current
+    val forTemplate = stringResource(R.string.share_md_for)
+    val footerTemplate = stringResource(R.string.recipe_export_md_footer)
+    if (showShareSheet) {
+        ShareSheet(
+            title = stringResource(R.string.shopping_share),
+            markdownDescription = R.string.share_markdown_list_desc,
+            onDismiss = { showShareSheet = false },
+            onMessage = {
+                showShareSheet = false
+                shareText(context, MessageText.shoppingList(shoppingTitle, listSections()), shoppingTitle)
+            },
+            onMarkdown = {
+                showShareSheet = false
+                // "For: Lasagne, Curry" — which dishes the list is shopping for, from the
+                // provenance the list already keeps per item.
+                val dishes = openItems.flatMap { it.recipeNames }.distinct()
+                val meta = MessageText.MarkdownMeta(
+                    summary = res.getQuantityString(R.plurals.share_md_items, openItems.size, openItems.size),
+                    extra = dishes.takeIf { it.isNotEmpty() }?.let { forTemplate.format(it.joinToString(", ")) },
+                    footer = footerTemplate.format(LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))),
+                )
+                saveMarkdown("$shoppingTitle.md", MessageText.shoppingListMarkdown(shoppingTitle, listSections(), meta))
+            },
+        )
+    }
 
     // Survives config changes and the barcode-scan round-trip, so a pantry scan returns
     // to the pantry segment rather than snapping back to the shopping list.
@@ -146,7 +215,15 @@ fun ShoppingHubScreen(
                     syncStatus = syncStatus,
                     onSync = appBar::sync,
                     actions = {
-                        // Search + add both sit right next to the sync icon, for both segments.
+                        // Share comes first and only while there is something to send: it appears
+                        // on the left, so search and add never shift — add stays rightmost, the
+                        // screen's main action, as on the recipes bar.
+                        if (!isPantry && openItems.isNotEmpty()) {
+                            IconButton(onClick = { showShareSheet = true }) {
+                                Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.shopping_share))
+                            }
+                        }
+                        // Search + add, for both segments.
                         IconButton(onClick = { query = ""; barMode = BarMode.SEARCH }) {
                             Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.search))
                         }

@@ -20,6 +20,7 @@ package com.food.opencook
 
 import com.food.opencook.data.backup.RecipeDtoEncoder
 import com.food.opencook.data.export.MarkdownLabels
+import com.food.opencook.data.export.MessageText
 import com.food.opencook.data.export.RecipeExporter
 import com.food.opencook.data.export.RecipeMarkdown
 import com.food.opencook.data.local.entity.IngredientEntity
@@ -236,5 +237,149 @@ class RecipeExportTest {
         assertEquals("Fisch-Chips.json", RecipeExporter.exportFileName("Fisch / \"Chips\"?", "json"))
         assertEquals("recipe.md", RecipeExporter.exportFileName(null, "md"))
         assertEquals("recipe.md", RecipeExporter.exportFileName("  ", "md"))
+    }
+
+    // --- Plain chat message (WhatsApp & co.) ---
+
+    private val messageLabels = MessageText.RecipeLabels("Zutaten", "Zubereitung", "%1\$s Portionen")
+
+    @Test
+    fun messageReadsLikeATypedRecipe() {
+        val withSource = sample().copy(recipe = sample().recipe.copy(sourceUrl = "https://www.chefkoch.de/rezepte/1"))
+        assertEquals(
+            """
+            *Pfannkuchen*
+            4 Portionen · 1 Std 30 Min
+
+            *Zutaten*
+            - 250 g Mehl
+            - 3 Eier
+            - Salz
+
+            *Zubereitung*
+            1. Alles verrühren.
+            2. In der Pfanne backen.
+
+            https://www.chefkoch.de/rezepte/1
+            """.trimIndent(),
+            MessageText.recipe(withSource, servings = null, labels = messageLabels),
+        )
+    }
+
+    @Test
+    fun messageScalesToTheChosenServings() {
+        val text = MessageText.recipe(sample(), servings = 2, labels = messageLabels)
+        assertTrue(text, text.contains("2 Portionen"))
+        assertTrue(text, text.contains("- 125 g Mehl"))
+        assertTrue(text, text.contains("- 1.5 Eier"))
+        // Nothing the chat can't show: no Markdown headings, no nutrition table, no notes.
+        assertFalse(text, text.contains("#") || text.contains("|") || text.contains("ruhen"))
+    }
+
+    @Test
+    fun shoppingMessageGroupsByAisleAndSkipsEmptyOnes() {
+        val text = MessageText.shoppingList(
+            "Einkaufsliste",
+            listOf(
+                MessageText.Section("Obst & Gemüse", listOf(MessageText.Line("2", "Zwiebeln"), MessageText.Line("1", "Kürbis"))),
+                MessageText.Section("Getränke", emptyList()),
+                MessageText.Section("Kühlregal", listOf(MessageText.Line("200 ml", "Sahne"))),
+            ),
+        )
+        assertEquals("*Einkaufsliste*\n\n*Obst & Gemüse*\n- 2 Zwiebeln\n- 1 Kürbis\n\n*Kühlregal*\n- 200 ml Sahne", text)
+    }
+
+    @Test
+    fun planMessageIsOneLinePerDayForASingleMeal() {
+        val text = MessageText.mealPlan(
+            "Essensplan",
+            listOf(
+                MessageText.PlanDay("Mo., 15. Dez.", listOf(MessageText.PlanMeal(null, listOf(MessageText.Dish("Kürbis-Risotto"))))),
+                MessageText.PlanDay("Di., 16. Dez.", listOf(MessageText.PlanMeal(null, emptyList()))),
+                MessageText.PlanDay("Mi., 17. Dez.", listOf(MessageText.PlanMeal(null, listOf(MessageText.Dish("Lasagne"), MessageText.Dish("Salat"))))),
+            ),
+        )
+        // The empty Tuesday is left out.
+        assertEquals("*Essensplan*\n\nMo., 15. Dez.: Kürbis-Risotto\nMi., 17. Dez.: Lasagne, Salat", text)
+    }
+
+    @Test
+    fun planMessageNamesTheMealsWhenThereAreSeveral() {
+        val text = MessageText.mealPlan(
+            "Essensplan",
+            listOf(
+                MessageText.PlanDay(
+                    "Mo., 15. Dez.",
+                    listOf(MessageText.PlanMeal("Mittag", listOf(MessageText.Dish("Linsensuppe"))), MessageText.PlanMeal("Abend", emptyList())),
+                ),
+                MessageText.PlanDay("Di., 16. Dez.", listOf(MessageText.PlanMeal("Abend", listOf(MessageText.Dish("Lasagne"))))),
+            ),
+        )
+        assertEquals(
+            "*Essensplan*\n\n*Mo., 15. Dez.*\nMittag: Linsensuppe\n\n*Di., 16. Dez.*\nAbend: Lasagne",
+            text,
+        )
+    }
+
+    @Test
+    fun shoppingListMarkdownIsAChecklistWithAisleSymbols() {
+        val list = MessageText.shoppingListMarkdown(
+            "Einkaufsliste",
+            listOf(
+                MessageText.Section("Kühlregal", listOf(MessageText.Line("200 ml", "Sahne"), MessageText.Line(null, "Küchenrolle")), icon = "🧀"),
+                MessageText.Section("Getränke", emptyList()),
+            ),
+            MessageText.MarkdownMeta(summary = "2 Sachen", extra = "Für: Lasagne", footer = "Aus openCook"),
+        )
+        assertEquals(
+            "# Einkaufsliste\n\n**2 Sachen**  \nFür: Lasagne\n\n### 🧀 Kühlregal\n\n" +
+                "- [ ] **200 ml** Sahne\n- [ ] Küchenrolle\n\n---\n\n<sub>Aus openCook</sub>\n",
+            list,
+        )
+    }
+
+    private val tableLabels = MessageText.PlanTableLabels("Tag", "Gericht", "Zeit", "nichts geplant", "heute")
+
+    @Test
+    fun planMarkdownIsAWeekTable() {
+        val plan = MessageText.mealPlanMarkdown(
+            "Essensplan",
+            listOf(
+                MessageText.PlanDay(
+                    "Mo., 15. Dez.",
+                    listOf(MessageText.PlanMeal(null, listOf(MessageText.Dish("Lasagne", "data:image/jpeg;base64,AAA", "1 Std")), column = "Abend")),
+                    isToday = true,
+                ),
+                MessageText.PlanDay("Di., 16. Dez.", listOf(MessageText.PlanMeal(null, emptyList(), column = "Abend"))),
+                MessageText.PlanDay("Mi., 17. Dez.", listOf(MessageText.PlanMeal(null, listOf(MessageText.Dish("Curry | scharf")), column = "Abend"))),
+            ),
+            MessageText.MarkdownMeta(summary = "Mo., 15. Dez. – Mi., 17. Dez.", note = "2 Gerichte"),
+            tableLabels,
+        )
+        val lines = plan.lines()
+        assertEquals("**Mo., 15. Dez. – Mi., 17. Dez.** · 2 Gerichte", lines[2])
+        assertEquals("| | Tag | Gericht | Zeit |", lines[4])
+        assertTrue(lines[6].startsWith("| <img src=\"data:image/jpeg;base64,AAA\" alt=\"Lasagne\" width=\"56\" height=\"56\""))
+        assertTrue(lines[6].endsWith("| **Mo., 15. Dez.** · heute | **Lasagne** | 1 Std |"))
+        // An empty day keeps its row; a pipe in a name must not split the cell.
+        assertEquals("| | Di., 16. Dez. | *nichts geplant* | |", lines[7])
+        assertEquals("|  | Mi., 17. Dez. | **Curry / scharf** |  |", lines[8])
+    }
+
+    @Test
+    fun planMarkdownTurnsSeveralMealsIntoColumns() {
+        val plan = MessageText.mealPlanMarkdown(
+            "Essensplan",
+            listOf(
+                MessageText.PlanDay(
+                    "Mo., 15. Dez.",
+                    listOf(MessageText.PlanMeal("Mittag", listOf(MessageText.Dish("Linsensuppe"))), MessageText.PlanMeal("Abend", emptyList())),
+                ),
+                MessageText.PlanDay("Di., 16. Dez.", listOf(MessageText.PlanMeal("Abend", listOf(MessageText.Dish("Lasagne"))))),
+            ),
+            MessageText.MarkdownMeta(summary = "Mo. – Di."),
+            tableLabels,
+        )
+        assertTrue(plan.contains("| Tag | Mittag | Abend |\n|---|---|---|\n| Mo., 15. Dez. | Linsensuppe | – |\n| Di., 16. Dez. | – | Lasagne |"))
     }
 }

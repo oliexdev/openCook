@@ -200,6 +200,7 @@
     <string name="search_no_results">Aucun résultat</string>
     <string name="shopping_add_hint">Ajouter un élément…</string>
     <string name="shopping_add">Ajouter</string>
+    <string name="shopping_share">Partager la liste</string>
     <string name="shopping_empty">Votre liste de courses est vide. Ajoutez des articles ou importez les ingrédients d\'une recette.</string>
     <string name="shopping_delete">Retirer</string>
     <string name="shopping_all_bought_title">Tout est acheté 🎉</string>
@@ -272,6 +273,7 @@
 
     <!-- Meal plan -->
     <string name="mealplan_title">Planning des repas</string>
+    <string name="mealplan_share">Partager le planning</string>
     <string name="mealplan_to_shopping">Générer la liste de courses</string>
     <string name="mealplan_pick_recipe">Choisir une recette</string>
     <string name="mealplan_suggestion">Suggestion</string>
@@ -517,8 +519,28 @@
     <string name="recipe_meta_cook">Cuisson %1$s</string>
 
     <!-- Single-recipe export (detail screen share sheet) -->
-    <string name="recipe_export">Exporter</string>
-    <string name="recipe_export_title">Exporter la recette</string>
+    <string name="recipe_export">Partager</string>
+    <string name="recipe_export_title">Partager la recette</string>
+    <string name="recipe_share_message_title">Comme message</string>
+    <string name="recipe_share_message_desc">Texte simple pour WhatsApp, Signal, SMS ou e-mail — lisible sur n\'importe quel téléphone.</string>
+    <string name="share_markdown_list_desc">Liste à cocher en fichier texte — pour les applis de notes comme Obsidian.</string>
+    <string name="share_markdown_plan_desc">Fichier texte pour les applis de notes comme Obsidian.</string>
+    <string name="share_saved">Enregistré.</string>
+    <string name="share_md_day">Jour</string>
+    <string name="share_md_dish">Plat</string>
+    <string name="share_md_time">Durée</string>
+    <string name="share_md_nothing_planned">rien de prévu</string>
+    <string name="share_md_for">Pour : %1$s</string>
+    <plurals name="share_md_items">
+        <item quantity="one">%1$d article</item>
+        <item quantity="many">%1$d articles</item>
+        <item quantity="other">%1$d articles</item>
+    </plurals>
+    <plurals name="share_md_dishes">
+        <item quantity="one">%1$d plat</item>
+        <item quantity="many">%1$d plats</item>
+        <item quantity="other">%1$d plats</item>
+    </plurals>
     <string name="recipe_export_markdown_title">Markdown (.md)</string>
     <string name="recipe_export_markdown_desc">Fichier texte lisible avec photo intégrée — pour les applis de notes comme Obsidian.</string>
     <string name="recipe_export_json_title">Fichier de recette (.json)</string>

@@ -200,6 +200,7 @@
     <string name="search_no_results">Sin resultados</string>
     <string name="shopping_add_hint">Añadir producto…</string>
     <string name="shopping_add">Añadir</string>
+    <string name="shopping_share">Compartir lista</string>
     <string name="shopping_empty">Tu lista de la compra está vacía. Añade productos o incorpora los ingredientes de una receta.</string>
     <string name="shopping_delete">Quitar</string>
     <string name="shopping_all_bought_title">¡Todo comprado! 🎉</string>
@@ -272,6 +273,7 @@
 
     <!-- Meal plan -->
     <string name="mealplan_title">Plan semanal</string>
+    <string name="mealplan_share">Compartir plan</string>
     <string name="mealplan_to_shopping">Generar lista de la compra</string>
     <string name="mealplan_pick_recipe">Elegir receta</string>
     <string name="mealplan_suggestion">Sugerencia</string>
@@ -516,8 +518,28 @@
     <string name="recipe_meta_cook">Cocinado: %1$s</string>
 
     <!-- Single-recipe export (detail screen share sheet) -->
-    <string name="recipe_export">Exportar</string>
-    <string name="recipe_export_title">Exportar receta</string>
+    <string name="recipe_export">Compartir</string>
+    <string name="recipe_export_title">Compartir receta</string>
+    <string name="recipe_share_message_title">Como mensaje</string>
+    <string name="recipe_share_message_desc">Texto sencillo para WhatsApp, Signal, SMS o correo: se lee en cualquier móvil.</string>
+    <string name="share_markdown_list_desc">Lista de verificación en archivo de texto: para apps de notas como Obsidian.</string>
+    <string name="share_markdown_plan_desc">Archivo de texto para apps de notas como Obsidian.</string>
+    <string name="share_saved">Guardado.</string>
+    <string name="share_md_day">Día</string>
+    <string name="share_md_dish">Plato</string>
+    <string name="share_md_time">Tiempo</string>
+    <string name="share_md_nothing_planned">nada planeado</string>
+    <string name="share_md_for">Para: %1$s</string>
+    <plurals name="share_md_items">
+        <item quantity="one">%1$d artículo</item>
+        <item quantity="many">%1$d artículos</item>
+        <item quantity="other">%1$d artículos</item>
+    </plurals>
+    <plurals name="share_md_dishes">
+        <item quantity="one">%1$d plato</item>
+        <item quantity="many">%1$d platos</item>
+        <item quantity="other">%1$d platos</item>
+    </plurals>
     <string name="recipe_export_markdown_title">Markdown (.md)</string>
     <string name="recipe_export_markdown_desc">Archivo de texto legible con la foto incluida, para apps de notas como Obsidian.</string>
     <string name="recipe_export_json_title">Archivo de receta (.json)</string>

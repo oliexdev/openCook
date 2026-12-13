@@ -19,6 +19,16 @@
 package com.food.opencook.ui.mealplan
 
 import android.content.ClipData
+import java.time.format.FormatStyle
+import java.time.format.DateTimeFormatter
+import androidx.compose.ui.platform.LocalResources
+import com.food.opencook.ui.components.rememberMarkdownSaver
+import com.food.opencook.ui.components.ShareSheet
+import com.food.opencook.util.MealTypes
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.outlined.Share
+import com.food.opencook.ui.components.shareText
+import com.food.opencook.data.export.MessageText
 import android.content.ClipDescription
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -172,6 +182,70 @@ fun MealPlanScreen(
     val generating by viewModel.generating.collectAsStateWithLifecycle()
 
     val plannedMeals by viewModel.plannedMeals.collectAsStateWithLifecycle()
+
+    // "Share plan": today up to the last planned day, as a chat message or a Markdown week
+    // table. Meals are named in the message only when the household plans more than one
+    // (or a one-off sits in another); the table always knows them, for its columns.
+    val context = LocalContext.current
+    val planTitle = stringResource(R.string.mealplan_title)
+    val mealLabels = MealTypes.KEYS.associateWith { stringResource(MealPlanSlots.shortLabelRes(it)) }
+    val upcoming = week.filter { it.date >= todayKey }
+        .let { days -> days.take(days.indexOfLast { it.entries.isNotEmpty() } + 1) }
+    var showShareSheet by remember { mutableStateOf(false) }
+    fun planDays(extras: Map<String, MealPlanViewModel.DishExtras> = emptyMap()): List<MessageText.PlanDay> =
+        upcoming.map { day ->
+            MessageText.PlanDay(
+                label = day.label,
+                isToday = day.date == todayKey,
+                meals = day.slots.map { slot ->
+                    MessageText.PlanMeal(
+                        label = mealLabels[slot.slot]?.takeIf { plannedMeals.size > 1 || slot.isExtra },
+                        column = mealLabels[slot.slot],
+                        dishes = slot.dishes.map { dish ->
+                            val extra = extras[dish.recipeId]
+                            MessageText.Dish(dish.name, extra?.image, extra?.time)
+                        },
+                    )
+                },
+            )
+        }
+    val res = LocalResources.current
+    val tableLabels = MessageText.PlanTableLabels(
+        day = stringResource(R.string.share_md_day),
+        dish = stringResource(R.string.share_md_dish),
+        time = stringResource(R.string.share_md_time),
+        nothingPlanned = stringResource(R.string.share_md_nothing_planned),
+        today = stringResource(R.string.mealplan_day_today),
+    )
+    val footerTemplate = stringResource(R.string.recipe_export_md_footer)
+    val savedMsg = stringResource(R.string.share_saved)
+    val saveFailedMsg = stringResource(R.string.recipe_export_failed)
+    val saveMarkdown = rememberMarkdownSaver { ok -> scope.launch { snackbarHostState.showSnackbar(if (ok) savedMsg else saveFailedMsg) } }
+    if (showShareSheet) {
+        ShareSheet(
+            title = stringResource(R.string.mealplan_share),
+            markdownDescription = R.string.share_markdown_plan_desc,
+            onDismiss = { showShareSheet = false },
+            onMessage = {
+                showShareSheet = false
+                shareText(context, MessageText.mealPlan(planTitle, planDays()), planTitle)
+            },
+            onMarkdown = {
+                showShareSheet = false
+                scope.launch {
+                    val extras = viewModel.dishExtras(upcoming.flatMap { day -> day.entries.map { it.recipeId } })
+                    val days = planDays(extras)
+                    val dishCount = days.sumOf { d -> d.meals.sumOf { it.dishes.size } }
+                    val meta = MessageText.MarkdownMeta(
+                        summary = listOf(days.first().label, days.last().label).distinct().joinToString(" – "),
+                        note = res.getQuantityString(R.plurals.share_md_dishes, dishCount, dishCount),
+                        footer = footerTemplate.format(LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))),
+                    )
+                    saveMarkdown("$planTitle $todayKey.md", MessageText.mealPlanMarkdown(planTitle, days, meta, tableLabels))
+                }
+            },
+        )
+    }
     val multiDishMeals by viewModel.multiDishMeals.collectAsStateWithLifecycle()
     // The slot column only earns its space once a day can hold more than one dish. With a
     // single meal planned the card stays exactly what it was before slots existed — unless
@@ -256,6 +330,15 @@ fun MealPlanScreen(
                 syncStatus = syncStatus,
                 onSync = appBar::sync,
                 actions = {
+                    // Before the cart (the bar's main action, rightmost), and only while
+                    // something is planned from today on — there is nothing to send otherwise.
+                    if (upcoming.isNotEmpty()) {
+                        TooltipIcon(
+                            tooltip = stringResource(R.string.mealplan_share),
+                            icon = Icons.Outlined.Share,
+                            onClick = { showShareSheet = true },
+                        )
+                    }
                     TooltipIcon(
                         tooltip = stringResource(R.string.mealplan_to_shopping),
                         icon = Icons.Outlined.AddShoppingCart,
