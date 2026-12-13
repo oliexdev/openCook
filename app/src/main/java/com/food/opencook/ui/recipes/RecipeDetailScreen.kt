@@ -123,6 +123,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.outlined.WavingHand
+import androidx.compose.runtime.key
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.foundation.border
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.SideEffect
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.graphics.Color
@@ -161,6 +177,9 @@ fun RecipeDetailScreen(
     val cookedCount by viewModel.cookedCount.collectAsStateWithLifecycle()
     val confirmsOtherDay by viewModel.confirmsOtherDay.collectAsStateWithLifecycle()
     val targetServings by viewModel.targetServings.collectAsStateWithLifecycle()
+    val doneSteps by viewModel.doneSteps.collectAsStateWithLifecycle()
+    val startedTimers by viewModel.startedTimers.collectAsStateWithLifecycle()
+    val gathered by viewModel.gathered.collectAsStateWithLifecycle()
 
     // Screen-filling celebrations, fired from the user's TAP (not from the flow loading its
     // value on open) and only when the toggle turns ON.
@@ -185,12 +204,14 @@ fun RecipeDetailScreen(
     val timerLabelFormat = stringResource(R.string.recipe_timer_label)
     val noTimerAppMessage = stringResource(R.string.recipe_timer_no_app)
     val openClockLabel = stringResource(R.string.recipe_timer_open_clock)
-    val onStepTimer: (seconds: Int, step: Int, recipeName: String) -> Unit = { seconds, step, recipeName ->
+    // [index] is which of the step's times this is — remembered as started for the gesture.
+    val onStepTimer: (seconds: Int, step: Int, index: Int, recipeName: String) -> Unit = { seconds, step, index, recipeName ->
         scope.launch {
             if (!startClockTimer(context, seconds, timerLabelFormat.format(step, recipeName))) {
                 snackbarHostState.showSnackbar(noTimerAppMessage)
                 return@launch
             }
+            viewModel.markTimerStarted(StepTimerRef(step, index))
             // Which step's timer this is, and one tap to the clock to stop or extend it.
             // An action alone would keep the snackbar up for good, hence the duration.
             val result = snackbarHostState.showSnackbar(
@@ -201,6 +222,29 @@ fun RecipeDetailScreen(
             if (result == SnackbarResult.ActionPerformed) showClockTimers(context)
         }
     }
+    // Hands-free while cooking (a step is ticked, so cooking has begun): wave over the
+    // proximity sensor = next step, hold = start the current step's next timer not yet
+    // started (one hold each for "10 min anbraten, dann 20 min schmoren"). A short buzz
+    // says it worked, since you are not looking; a different one says there was nothing to do.
+    val hasProximity = rememberHasProximitySensor()
+    ProximityGestures(
+        enabled = hasProximity && doneSteps > 0,
+        onWave = {
+            view.performHapticFeedback(
+                if (viewModel.advanceStep()) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.REJECT,
+            )
+        },
+        onHold = {
+            val next = viewModel.nextTimerToStart()
+            if (next != null) {
+                val (ref, seconds) = next
+                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                onStepTimer(seconds, ref.step, ref.index, recipe?.recipe?.name.orEmpty())
+            } else {
+                view.performHapticFeedback(HapticFeedbackConstants.REJECT)
+            }
+        },
+    )
     // A timer of one's own choosing (the recipe gives no time, or you want another): the
     // clock's own "new timer" screen, already named after the dish.
     val onOwnTimer: () -> Unit = {
@@ -217,6 +261,13 @@ fun RecipeDetailScreen(
     LaunchedEffect(recipeMissing) { if (recipeMissing == true) leave() }
     var showPlanSheet by remember { mutableStateOf(false) }
     var showExportSheet by remember { mutableStateOf(false) }
+    var showIngredientsSheet by remember { mutableStateOf(false) }
+    // Phone layout: once the ingredient list has scrolled away, a button brings it back as a
+    // sheet — no scrolling up and down between the steps and the amounts.
+    val scroll = rememberScrollState()
+    var ingredientsBottom by remember { mutableIntStateOf(Int.MAX_VALUE) }
+    var singleColumn by remember { mutableStateOf(true) }
+    val ingredientsOffscreen by remember { derivedStateOf { singleColumn && scroll.value > ingredientsBottom } }
 
     // One CreateDocument launcher per format: the MIME type is fixed per contract.
     val exportDoneMessage = stringResource(R.string.recipe_export_done)
@@ -276,6 +327,19 @@ fun RecipeDetailScreen(
     Box(Modifier.fillMaxSize()) {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        floatingActionButton = {
+            AnimatedVisibility(
+                visible = ingredientsOffscreen && recipe?.ingredients?.isNotEmpty() == true,
+                enter = fadeIn() + scaleIn(),
+                exit = fadeOut() + scaleOut(),
+            ) {
+                ExtendedFloatingActionButton(
+                    onClick = { showIngredientsSheet = true },
+                    icon = { Icon(Icons.AutoMirrored.Outlined.FormatListBulleted, contentDescription = null) },
+                    text = { Text(stringResource(R.string.review_ingredients)) },
+                )
+            }
+        },
         topBar = {
             TopAppBar(
                 title = {
@@ -327,6 +391,8 @@ fun RecipeDetailScreen(
             // Tablet landscape: ingredients (the reference you glance at) beside the steps (the
             // focus while cooking), each scrolling on its own — no more scroll-pingpong. Narrow
             // widths (phones, portrait) keep the familiar single scrolling column.
+            val narrow = maxWidth < 720.dp
+            SideEffect { singleColumn = narrow }
             if (maxWidth >= 720.dp) {
                 Row(Modifier.fillMaxSize()) {
                     Column(
@@ -336,7 +402,7 @@ fun RecipeDetailScreen(
                         // Name lives in the top bar already, so the left pane starts with the image.
                         ImageHeader(model, liked, cooked)
                         RecipeMeta(data, cookedCount)
-                        IngredientsSection(data, targetServings, viewModel::setServings)
+                        IngredientsSection(data, targetServings, viewModel::setServings, gathered, viewModel::toggleIngredient)
                         // Tags are secondary while cooking → bottom of the reference column.
                         TagChips(data.recipe.tags)
                     }
@@ -348,14 +414,14 @@ fun RecipeDetailScreen(
                         // Quick actions sit above the steps (the cooking focus), reachable without
                         // scrolling through the ingredients on the left.
                         ActionButtons(data, cooked, confirmsOtherDay, liked, onAddToShopping, onPlan, onToggleCooked, onToggleLiked, onOwnTimer)
-                        InstructionsSection(data, onStepTimer)
+                        InstructionsSection(data, onStepTimer, startedTimers, doneSteps, viewModel::toggleStep, hasProximity)
                         NotesSection(data)
                         NutritionSection(data)
                     }
                 }
             } else {
                 Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                    Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     ImageHeader(model, liked, cooked)
@@ -363,10 +429,15 @@ fun RecipeDetailScreen(
                     RecipeMeta(data, cookedCount)
                     TagChips(data.recipe.tags)
                     ActionButtons(data, cooked, confirmsOtherDay, liked, onAddToShopping, onPlan, onToggleCooked, onToggleLiked, onOwnTimer)
-                    IngredientsSection(data, targetServings, viewModel::setServings)
-                    InstructionsSection(data, onStepTimer)
+                    IngredientsSection(
+                        data, targetServings, viewModel::setServings, gathered, viewModel::toggleIngredient,
+                        Modifier.onGloballyPositioned { ingredientsBottom = (it.positionInParent().y + it.size.height).toInt() },
+                    )
+                    InstructionsSection(data, onStepTimer, startedTimers, doneSteps, viewModel::toggleStep, hasProximity)
                     NotesSection(data)
                     NutritionSection(data)
+                    // Room for the ingredients button, so it never covers the last step.
+                    if (data.ingredients.isNotEmpty()) Spacer(Modifier.height(72.dp))
                 }
             }
         }
@@ -394,6 +465,19 @@ fun RecipeDetailScreen(
                 exportJsonLauncher.launch(viewModel.suggestedFileName(ExportFormat.SCHEMA_ORG_JSON))
             },
         )
+    }
+
+    if (showIngredientsSheet) {
+        val data = recipe
+        if (data != null) {
+            ModalBottomSheet(onDismissRequest = { showIngredientsSheet = false }) {
+                IngredientsSection(
+                    data, targetServings, viewModel::setServings, gathered, viewModel::toggleIngredient,
+                    Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                    showDivider = false,
+                )
+            }
+        }
     }
 
     if (showPlanSheet) {
@@ -588,10 +672,18 @@ private fun ActionButtons(
 
 /** Ingredients with the portions stepper that scales the displayed amounts. */
 @Composable
-private fun IngredientsSection(data: RecipeWithDetails, targetServings: Int?, onServings: (Int) -> Unit) {
+private fun IngredientsSection(
+    data: RecipeWithDetails,
+    targetServings: Int?,
+    onServings: (Int) -> Unit,
+    gathered: Set<String>,
+    onToggle: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    showDivider: Boolean = true,
+) {
     if (data.ingredients.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        HorizontalDivider()
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        if (showDivider) HorizontalDivider()
         Text(stringResource(R.string.review_ingredients), style = MaterialTheme.typography.titleMedium)
 
         // Portions stepper — scales the displayed amounts (only if servings is known).
@@ -608,28 +700,145 @@ private fun IngredientsSection(data: RecipeWithDetails, targetServings: Int?, on
             }
         }
         val factor = Numbers.scaleFor(baseServings, effectiveServings ?: (baseServings ?: 1))
-        data.ingredients.sortedBy { it.position }.forEach { ing ->
-            val q = Numbers.scaleQuantity(ing.quantity, factor)
-            // Larger text: you read ingredients from an arm's length while cooking.
-            Text("• " + Numbers.displayIngredient(q, ing.unit, ing.name), style = MaterialTheme.typography.bodyLarge)
+        // A tap ticks an ingredient off — got it out, or used it — and a second tap undoes it.
+        Column {
+            data.ingredients.sortedBy { it.position }.forEach { ing ->
+                val q = Numbers.scaleQuantity(ing.quantity, factor)
+                val done = ing.id in gathered
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(MaterialTheme.shapes.small)
+                        .toggleable(value = done, role = Role.Checkbox, onValueChange = { onToggle(ing.id) }),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // Ticked off the way a step is: a check in the same green circle, text dimmed.
+                    Box(Modifier.padding(end = Spacing.sm).size(24.dp), contentAlignment = Alignment.Center) {
+                        if (done) {
+                            DoneCheck(Modifier.size(22.dp))
+                        } else {
+                            Text("•", style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                    // Larger text: you read ingredients from an arm's length while cooking.
+                    Text(
+                        Numbers.displayIngredient(q, ing.unit, ing.name),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
         }
     }
 }
 
-/** Numbered preparation steps, set in a comfortable cook-from-screen size. */
+/**
+ * Numbered preparation steps, set in a comfortable cook-from-screen size. A tap marks a step
+ * done together with all before it (a second tap reopens it and all after); the first open
+ * step is highlighted as the one you are on — so you never lose your place looking away.
+ */
 @Composable
 private fun InstructionsSection(
     data: RecipeWithDetails,
-    onTimer: (seconds: Int, step: Int, recipeName: String) -> Unit,
+    onTimer: (seconds: Int, step: Int, index: Int, recipeName: String) -> Unit,
+    startedTimers: Set<StepTimerRef>,
+    doneSteps: Int,
+    onToggle: (Int) -> Unit,
+    handsFree: Boolean,
 ) {
     if (data.instructions.isEmpty()) return
     val recipeName = data.recipe.name.orEmpty()
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    val steps = data.instructions.sortedBy { it.position }
+    // Nothing is "current" until cooking has visibly begun (one step ticked).
+    val currentIndex = if (doneSteps == 0) -1 else doneSteps
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         HorizontalDivider()
-        Text(stringResource(R.string.review_instructions), style = MaterialTheme.typography.titleMedium)
-        data.instructions.sortedBy { it.position }.forEachIndexed { i, step ->
-            StepText(number = i + 1, text = step.text) { seconds -> onTimer(seconds, i + 1, recipeName) }
+        Text(
+            stringResource(R.string.review_instructions),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(bottom = Spacing.xs),
+        )
+        // Once cooking has begun, say how to go on without touching the screen.
+        if (handsFree && currentIndex in steps.indices) {
+            Row(
+                Modifier.padding(start = Spacing.sm, bottom = Spacing.xs),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Outlined.WavingHand,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    stringResource(R.string.recipe_gesture_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
+        steps.forEachIndexed { i, step ->
+          key(step.id) {
+            val done = i < doneSteps
+            val current = i == currentIndex
+            // The current step scrolls itself into view — after a wave it has to, or
+            // hands-free would end at the screen's edge.
+            val bringIntoView = remember { BringIntoViewRequester() }
+            LaunchedEffect(current) { if (current) bringIntoView.bringIntoView() }
+            Row(
+                Modifier.fillMaxWidth().bringIntoViewRequester(bringIntoView).clip(MaterialTheme.shapes.medium)
+                    .background(if (current) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                    .toggleable(value = done, role = Role.Checkbox, onValueChange = { onToggle(i) })
+                    .padding(Spacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+            ) {
+                StepBadge(number = i + 1, done = done, current = current)
+                StepText(
+                    text = step.text,
+                    color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    started = remember(startedTimers, i) {
+                        startedTimers.filter { it.step == i + 1 }.mapTo(mutableSetOf()) { it.index }
+                    },
+                ) { seconds, index -> onTimer(seconds, i + 1, index, recipeName) }
+            }
+          }
+        }
+    }
+}
+
+/** The step number in a small circle: outlined while open, filled when current, a check when done. */
+@Composable
+private fun StepBadge(number: Int, done: Boolean, current: Boolean) {
+    if (done) {
+        DoneCheck(Modifier.size(28.dp))
+        return
+    }
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        Modifier.size(28.dp).clip(CircleShape)
+            .then(if (current) Modifier.background(scheme.primary) else Modifier.border(1.dp, scheme.outline, CircleShape)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            "$number",
+            style = MaterialTheme.typography.labelLarge,
+            color = if (current) scheme.onPrimary else scheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** "Done" — one look for a ticked-off step and a ticked-off ingredient: a check in a green circle. */
+@Composable
+private fun DoneCheck(modifier: Modifier) {
+    Box(
+        modifier.clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.Outlined.Check,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            modifier = Modifier.fillMaxSize(0.65f),
+        )
     }
 }
 

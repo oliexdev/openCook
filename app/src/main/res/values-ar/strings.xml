@@ -255,6 +255,7 @@
     <string name="recipe_timer_label">الخطوة %1$d · %2$s</string>
     <string name="recipe_timer_open_clock">فتح الساعة</string>
     <string name="recipe_timer_no_app">لا يوجد تطبيق ساعة يدعم المؤقت</string>
+    <string name="recipe_gesture_hint">يداك مشغولتان؟ مرّر يدك فوق أعلى الهاتف للانتقال إلى الخطوة التالية. أبقِها هناك لتشغيل المؤقّت التالي في الخطوة المميّزة.</string>
     <string name="recipe_plan_day_free">فارغ</string>
     <string name="wizard_step_of">الخطوة %1$d من %2$d</string>
     <string name="wizard_back">رجوع</string>

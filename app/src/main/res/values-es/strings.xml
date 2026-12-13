@@ -231,6 +231,7 @@
     <string name="recipe_timer_label">Paso %1$d · %2$s</string>
     <string name="recipe_timer_open_clock">Abrir reloj</string>
     <string name="recipe_timer_no_app">No se ha encontrado ninguna app de reloj con temporizador</string>
+    <string name="recipe_gesture_hint">¿Manos ocupadas? Pasa la mano por la parte superior del móvil para el siguiente paso. Mantenla para iniciar el siguiente temporizador del paso resaltado.</string>
     <string name="recipe_plan_day_free">Libre</string>
     <string name="wizard_step_of">Paso %1$d de %2$d</string>
     <string name="wizard_back">Atrás</string>

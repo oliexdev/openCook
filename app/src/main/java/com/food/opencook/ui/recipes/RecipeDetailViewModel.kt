@@ -35,6 +35,7 @@ import com.food.opencook.ui.navigation.Routes
 import com.food.opencook.util.IngredientMatch
 import com.food.opencook.util.MealTypes
 import com.food.opencook.util.PlanWindow
+import com.food.opencook.util.DurationFormat
 import com.food.opencook.util.Numbers
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -51,6 +52,10 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
 import javax.inject.Inject
+
+/** One cooking time in a recipe: the [step] number (1-based) and its [index] among that
+ *  step's times ("10 Minuten anbraten, dann 20 Minuten schmoren" → 0 and 1). */
+data class StepTimerRef(val step: Int, val index: Int)
 
 /** A dish already planned on a given day, with the bits the picker sheet needs to render. */
 data class PlannedDish(val name: String, val imageModel: Any?)
@@ -128,6 +133,54 @@ class RecipeDetailViewModel @Inject constructor(
     val targetServings: StateFlow<Int?> = _targetServings.asStateFlow()
 
     fun setServings(value: Int) { _targetServings.value = value.coerceAtLeast(1) }
+
+    // --- Cooking progress on this page. Lives as long as the screen: it marks where you are
+    // in *this* cooking, nothing worth syncing or keeping. ---
+
+    /**
+     * How many steps, from the first, are done. Done steps are always an unbroken run from the
+     * start: ticking step 3 ticks 1 and 2 too (they were done, just not ticked), and unticking
+     * step 1 reopens everything after it. So a count is the whole state, and step [doneSteps]
+     * (0-based) is the one you are on.
+     */
+    private val _doneSteps = MutableStateFlow(0)
+    val doneSteps: StateFlow<Int> = _doneSteps.asStateFlow()
+
+    /** A tap on step [index] (0-based): tick it and all before it, or — if it was done —
+     *  reopen it and all after it. */
+    fun toggleStep(index: Int) {
+        _doneSteps.value = if (index < _doneSteps.value) index else index + 1
+    }
+
+    /** The step times already handed to the clock — shown green, and skipped by the
+     *  hands-free hold, which starts the *next* one and never one twice. */
+    private val _startedTimers = MutableStateFlow<Set<StepTimerRef>>(emptySet())
+    val startedTimers: StateFlow<Set<StepTimerRef>> = _startedTimers.asStateFlow()
+    fun markTimerStarted(ref: StepTimerRef) { _startedTimers.value = _startedTimers.value + ref }
+
+    /** Tick off the first open step (the hands-free "next"); false when all are done. */
+    fun advanceStep(): Boolean {
+        if (_doneSteps.value >= recipe.value?.instructions?.size ?: 0) return false
+        _doneSteps.value += 1
+        return true
+    }
+
+    /** The current step's first time not started yet, with its length in seconds (the
+     *  hands-free "start timer"); null when the step has none left. */
+    fun nextTimerToStart(): Pair<StepTimerRef, Int>? {
+        val i = _doneSteps.value
+        val step = recipe.value?.instructions?.sortedBy { it.position }?.getOrNull(i) ?: return null
+        return DurationFormat.findIn(step.text).withIndex()
+            .map { (index, time) -> StepTimerRef(i + 1, index) to time.seconds }
+            .firstOrNull { it.first !in _startedTimers.value }
+    }
+
+    /** Ingredient row ids ticked off (got it out / used it). */
+    private val _gathered = MutableStateFlow<Set<String>>(emptySet())
+    val gathered: StateFlow<Set<String>> = _gathered.asStateFlow()
+    fun toggleIngredient(id: String) { _gathered.value = _gathered.value.toggled(id) }
+
+    private fun Set<String>.toggled(id: String) = if (id in this) this - id else this + id
 
     /** This device's own "liked" state for the heart toggle. */
     @OptIn(ExperimentalCoroutinesApi::class)

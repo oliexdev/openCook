@@ -225,6 +225,7 @@
     <string name="recipe_timer_label">Schritt %1$d · %2$s</string>
     <string name="recipe_timer_open_clock">Uhr öffnen</string>
     <string name="recipe_timer_no_app">Keine Uhr-App mit Timer gefunden</string>
+    <string name="recipe_gesture_hint">Hände voll? Über den oberen Rand des Handys wischen = nächster Schritt. Hand dort halten = nächsten Timer im markierten Schritt starten.</string>
     <string name="recipe_plan_day_free">Frei</string>
     <string name="wizard_step_of">Schritt %1$d von %2$d</string>
     <string name="wizard_back">Zurück</string>

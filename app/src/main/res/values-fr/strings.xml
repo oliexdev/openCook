@@ -231,6 +231,7 @@
     <string name="recipe_timer_label">Étape %1$d · %2$s</string>
     <string name="recipe_timer_open_clock">Ouvrir l\'horloge</string>
     <string name="recipe_timer_no_app">Aucune application Horloge avec minuteur trouvée</string>
+    <string name="recipe_gesture_hint">Les mains prises ? Passez la main au-dessus du haut du téléphone pour l\'étape suivante. Maintenez-la pour lancer le prochain minuteur de l\'étape en surbrillance.</string>
     <string name="recipe_plan_day_free">Libre</string>
     <string name="wizard_step_of">Étape %1$d sur %2$d</string>
     <string name="wizard_back">Retour</string>

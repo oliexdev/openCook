@@ -223,6 +223,7 @@
     <string name="recipe_timer_label">Step %1$d · %2$s</string>
     <string name="recipe_timer_open_clock">Open clock</string>
     <string name="recipe_timer_no_app">No clock app with a timer found</string>
+    <string name="recipe_gesture_hint">Hands full? Wave over the top of the phone for the next step. Hold your hand there to start the next timer of the highlighted step.</string>
     <string name="recipe_plan_day_free">Free</string>
     <string name="wizard_step_of">Step %1$d of %2$d</string>
     <string name="wizard_back">Back</string>

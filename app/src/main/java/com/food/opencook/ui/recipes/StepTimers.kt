@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -47,36 +48,46 @@ import androidx.compose.ui.unit.em
 import com.food.opencook.util.DurationFormat
 
 private const val TIMER_ICON = "timer"
+private const val TIMER_STARTED_ICON = "timer_started"
 
 /**
- * One numbered step with its cooking times as links — "10 Minuten" gets a small timer icon
+ * One step's text with its cooking times as links — "10 Minuten" gets a small timer icon
  * and an underline, and a tap hands it to the clock app ([startClockTimer]). Everything a
  * timer needs beyond that (sound, +1 min, several at once, the notification) is the clock's.
+ *
+ * Times in [started] (their index among the step's times) have been handed to the clock
+ * already and turn herb-green — "this one is running". They stay links: a second tap starts
+ * the timer again, for when it was cancelled in the clock.
  */
 @Composable
-internal fun StepText(number: Int, text: String, onTimer: (seconds: Int) -> Unit) {
+internal fun StepText(
+    text: String,
+    color: Color,
+    started: Set<Int> = emptySet(),
+    onTimer: (seconds: Int, index: Int) -> Unit,
+) {
     val times = remember(text) { DurationFormat.findIn(text) }
     val currentOnTimer by rememberUpdatedState(onTimer)
     val linkColor = MaterialTheme.colorScheme.primary
-    val annotated = remember(number, text, times, linkColor) {
+    val startedColor = MaterialTheme.colorScheme.secondary
+    val annotated = remember(text, times, started, linkColor, startedColor) {
         buildAnnotatedString {
-            append("$number. ")
             var from = 0
-            times.forEach { time ->
+            times.forEachIndexed { index, time ->
                 append(text.substring(from, time.range.first))
                 withLink(
                     LinkAnnotation.Clickable(
                         tag = "timer",
                         styles = TextLinkStyles(
                             SpanStyle(
-                                color = linkColor,
+                                color = if (index in started) startedColor else linkColor,
                                 fontWeight = FontWeight.Medium,
                                 textDecoration = TextDecoration.Underline,
                             ),
                         ),
-                    ) { currentOnTimer(time.seconds) },
+                    ) { currentOnTimer(time.seconds, index) },
                 ) {
-                    appendInlineContent(TIMER_ICON, "⏱")
+                    appendInlineContent(if (index in started) TIMER_STARTED_ICON else TIMER_ICON, "⏱")
                     // Word joiner: the icon must not end a line with its time on the next.
                     append('⁠')
                     append(text.substring(time.range))
@@ -86,14 +97,17 @@ internal fun StepText(number: Int, text: String, onTimer: (seconds: Int) -> Unit
             append(text.substring(from))
         }
     }
-    val inline = remember(linkColor) {
+    val inline = remember(linkColor, startedColor) {
         mapOf(
             TIMER_ICON to InlineTextContent(Placeholder(1.1.em, 1.em, PlaceholderVerticalAlign.TextCenter)) {
                 Icon(Icons.Outlined.Timer, contentDescription = null, tint = linkColor, modifier = Modifier)
             },
+            TIMER_STARTED_ICON to InlineTextContent(Placeholder(1.1.em, 1.em, PlaceholderVerticalAlign.TextCenter)) {
+                Icon(Icons.Outlined.Timer, contentDescription = null, tint = startedColor, modifier = Modifier)
+            },
         )
     }
-    Text(annotated, inlineContent = inline, style = MaterialTheme.typography.bodyLarge)
+    Text(annotated, inlineContent = inline, style = MaterialTheme.typography.bodyLarge, color = color)
 }
 
 /** Open the clock app's list of running timers — where one is stopped or extended. */
