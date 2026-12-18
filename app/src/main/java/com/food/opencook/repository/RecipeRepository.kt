@@ -247,7 +247,7 @@ class RecipeRepository @Inject constructor(
             val seenNames = recipeDao.allIdAndNames().mapNotNull { normalizeRecipeName(it.name) }.toMutableSet()
             var skipped = 0
             recipes.forEach { dto ->
-                val mapped = dto.toMappedRecipe(sourcePhotoId = jobId, now = now).let { m ->
+                val mapped = dto.toMappedRecipe(sourcePhotoId = jobId, now = now, mergeDuplicateIngredients = true).let { m ->
                     // Silently apply only the clear (1-edit) ingredient-name fixes at import;
                     // the review screen still suggests the borderline ones.
                     m.copy(ingredients = m.ingredients.map { ing ->

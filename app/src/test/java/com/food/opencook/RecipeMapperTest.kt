@@ -133,7 +133,7 @@ class RecipeMapperTest {
                 com.food.opencook.data.remote.dto.IngredientDto(50.0, "g", " erbsen "),
             ),
         )
-        val mapped = dto.toMappedRecipe(sourcePhotoId = null, now = 0L)
+        val mapped = dto.toMappedRecipe(sourcePhotoId = null, now = 0L, mergeDuplicateIngredients = true)
 
         // "rote Paprikaschote" x2 (no unit) collapse to one; Erbsen 100g + 50g = 150g.
         assertEquals(2, mapped.ingredients.size)
@@ -156,7 +156,7 @@ class RecipeMapperTest {
                 com.food.opencook.data.remote.dto.IngredientDto(1.0, "Dose", "Erbsen"),
             ),
         )
-        val mapped = dto.toMappedRecipe(sourcePhotoId = null, now = 0L)
+        val mapped = dto.toMappedRecipe(sourcePhotoId = null, now = 0L, mergeDuplicateIngredients = true)
         assertEquals(2, mapped.ingredients.size)
     }
 

@@ -47,10 +47,15 @@ data class MappedRecipe(
  * upserts the existing rows instead of duplicating them. Structured
  * [RecipeDto.openCookIngredients] are preferred; the flattened
  * [RecipeDto.recipeIngredient] strings are used only as a fallback.
+ *
+ * [mergeDuplicateIngredients] is for AI extraction only: every other source (file, backup,
+ * browser import) is taken as written, since a repeated ingredient there is deliberate
+ * (butter for the dough and for the crumble).
  */
 fun RecipeDto.toMappedRecipe(
     sourcePhotoId: String?,
     now: Long,
+    mergeDuplicateIngredients: Boolean = false,
     idFactory: () -> String = { UUID.randomUUID().toString() },
 ): MappedRecipe {
     val recipeId = identifier?.takeIf { it.isNotBlank() } ?: idFactory()
@@ -61,7 +66,7 @@ fun RecipeDto.toMappedRecipe(
         // Fallback: flattened "recipeIngredient" strings have no structure.
         recipeIngredient.map { IngredientDraft(null, null, it, null) }
     }
-    val ingredients = dedupeIngredients(drafts).mapIndexed { index, draft ->
+    val ingredients = (if (mergeDuplicateIngredients) dedupeIngredients(drafts) else drafts).mapIndexed { index, draft ->
         IngredientEntity(
             id = draft.id?.takeIf { it.isNotBlank() } ?: idFactory(),
             recipeId = recipeId,
@@ -150,9 +155,9 @@ private fun normalizeUnit(unit: String?): String? =
 /**
  * Collapse exact-duplicate ingredients (same name, case-insensitive and trimmed).
  *
- * Deliberately conservative — a safety net behind the extraction prompt, which is
- * what actually prevents duplicates by only reading the ingredient list (never the
- * step text). Entries merge only on identical name AND matching unit; a differing
+ * AI extraction only (see [toMappedRecipe]). Deliberately conservative — a safety net
+ * behind the extraction prompt, which is what actually prevents duplicates by only
+ * reading the ingredient list (never the step text). Entries merge only on identical name AND matching unit; a differing
  * unit keeps them separate rather than risk corrupting amounts. When merging, an
  * identical quantity means a true repeat ("1 rote Paprikaschote" listed twice) and
  * collapses to one; differing quantities are summed (a split "100 g" + "50 g").
