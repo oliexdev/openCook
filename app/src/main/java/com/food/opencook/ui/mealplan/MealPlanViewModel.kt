@@ -257,20 +257,16 @@ class MealPlanViewModel @Inject constructor(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /**
-     * Drop a planned dish, and with it the shopping lines only that dish put on the list — a
-     * plan you deleted should not keep sending you shopping. What was already ticked off, or
-     * shared with another dish, stays; see [ShoppingRepository.removeContributionOf].
-     *
-     * The lines only go once the dish is off the plan **entirely**: cooking the same thing on
-     * Tuesday and Friday consolidates into one set of lines, so deleting the Tuesday must
-     * leave them for the Friday. Days already past don't count towards "still planned" —
-     * nobody shops for a meal that has been and gone.
+     * Drop a planned dish, and with it that dish's share of the shopping list — a plan you
+     * deleted should not keep sending you shopping. What was already ticked off, or what
+     * another dish or another day of the same dish needs, stays; see
+     * [ShoppingRepository.removeContributionOf]. Days already past don't count towards "still
+     * planned" — nobody shops for a meal that has been and gone.
      */
     fun remove(planned: PlannedRecipe, date: String) = viewModelScope.launch {
         mealPlanRepository.deleteEntry(planned.entryId)
-        val stillComing = mealPlanRepository.isPlannedFrom(planned.recipeId, LocalDate.now().toString())
-        lastRemovedItems =
-            if (stillComing) emptyList() else shoppingRepository.removeContributionOf(planned.recipeId)
+        val stillPlanned = mealPlanRepository.plannedDatesFrom(planned.recipeId, LocalDate.now().toString())
+        lastRemovedItems = shoppingRepository.removeContributionOf(planned.recipeId, date, stillPlanned)
     }
 
     /** Shopping lines pulled by the last [remove], kept for that deletion's Undo. */

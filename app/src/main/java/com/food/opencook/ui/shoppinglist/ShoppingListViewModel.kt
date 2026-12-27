@@ -30,6 +30,7 @@ import com.food.opencook.repository.ShoppingRepository
 import com.food.opencook.repository.SuggestionRepository
 import com.food.opencook.util.GroceryCategory
 import com.food.opencook.util.IngredientMatch
+import com.food.opencook.util.ShoppingContributions
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -41,10 +42,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** A shopping line plus the resolved names of every dish that needs it (for the label). */
+/** A shopping line plus the resolved names of every dish that needs it. [amount] is the whole
+ *  amount in front of the name, [neededFor] the label below: the dishes with their share of it. */
 data class ShoppingRowUi(
     val item: ShoppingItemEntity,
     val recipeNames: List<String> = emptyList(),
+    val amount: String? = null,
+    val neededFor: List<String> = emptyList(),
 )
 
 /**
@@ -114,7 +118,12 @@ class ShoppingListViewModel @Inject constructor(
                     ?.split(',')
                     ?.mapNotNull { id -> names[id]?.takeIf { it.isNotBlank() } }
                     .orEmpty()
-                ShoppingRowUi(item, recipeNames)
+                ShoppingRowUi(
+                    item = item,
+                    recipeNames = recipeNames,
+                    amount = ShoppingContributions.amountText(item),
+                    neededFor = ShoppingContributions.neededFor(item, names),
+                )
             }
         }
             // Pantry matching runs per row against the whole pantry — keep it
@@ -159,9 +168,9 @@ class ShoppingListViewModel @Inject constructor(
     fun clearChecked() = viewModelScope.launch { repository.checkoutChecked() }
     fun clearAll() = viewModelScope.launch { repository.clearAll() }
 
-    /** Re-add a just-deleted item (Undo). Checked state isn't restored. */
+    /** Bring a just-deleted item back with every dish's share (Undo). Checked state isn't restored. */
     fun restore(item: ShoppingItemEntity) = viewModelScope.launch {
-        repository.addItem(item.text, item.quantity, item.unit, item.sourceRecipeId, item.sourceDate, item.manual)
+        repository.importItems(listOf(item.copy(checked = false)))
     }
 
     /**

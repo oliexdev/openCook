@@ -37,7 +37,6 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import com.food.opencook.ui.components.rememberMarkdownSaver
 import com.food.opencook.ui.components.ShareSheet
-import com.food.opencook.util.Numbers
 import com.food.opencook.util.GroceryCategory
 import com.food.opencook.util.GroceryCategories
 import androidx.compose.ui.platform.LocalContext
@@ -139,8 +138,7 @@ fun ShoppingHubScreen(
                 title = aisleLabels.getValue(aisle),
                 icon = aisle.emoji,
                 lines = rows.map { row ->
-                    val amount = listOfNotNull(Numbers.formatQuantity(row.item.quantity), row.item.unit?.takeIf { it.isNotBlank() })
-                    MessageText.Line(amount.joinToString(" ").ifEmpty { null }, row.item.text)
+                    MessageText.Line(row.amount, row.item.text)
                 },
             )
         }

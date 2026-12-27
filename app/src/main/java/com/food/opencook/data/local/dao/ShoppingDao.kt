@@ -45,25 +45,10 @@ interface ShoppingDao {
     @Query("SELECT * FROM shopping_items")
     suspend fun getAll(): List<ShoppingItemEntity>
 
-    /** Open items uniquely attributed to one planned dish on one day. */
-    @Query("SELECT * FROM shopping_items WHERE checked = 0 AND sourceRecipeId = :recipeId AND sourceDate = :date")
-    suspend fun getBySource(recipeId: String, date: String): List<ShoppingItemEntity>
-
-    /** All items (any state) for one planned dish on one day — used to move provenance when a dish is rescheduled. */
-    @Query("SELECT * FROM shopping_items WHERE sourceRecipeId = :recipeId AND sourceDate = :date")
-    suspend fun getAllBySource(recipeId: String, date: String): List<ShoppingItemEntity>
-
-    /** Shopping items (any state) generated for one planned dish on one day. */
-    @Query("SELECT COUNT(*) FROM shopping_items WHERE sourceRecipeId = :recipeId AND sourceDate = :date")
-    suspend fun countBySource(recipeId: String, date: String): Int
-
-    /** Still-open (unbought) items for one planned dish on one day. */
-    @Query("SELECT COUNT(*) FROM shopping_items WHERE checked = 0 AND sourceRecipeId = :recipeId AND sourceDate = :date")
-    suspend fun countOpenBySource(recipeId: String, date: String): Int
-
-    /** Still-open items from a recipe, across all days — for cascade-removal when the recipe is deleted. */
-    @Query("SELECT * FROM shopping_items WHERE checked = 0 AND sourceRecipeId = :recipeId")
-    suspend fun getOpenByRecipe(recipeId: String): List<ShoppingItemEntity>
+    /** Every item (any state) a recipe contributed to, whether it was the first dish on the
+     *  line or a later one. */
+    @Query("SELECT * FROM shopping_items WHERE instr(',' || sourceRecipeIds || ',', ',' || :recipeId || ',') > 0")
+    suspend fun getByRecipe(recipeId: String): List<ShoppingItemEntity>
 
     /** Distinct item names — one source for the add-field autocomplete. */
     @Query("SELECT DISTINCT text FROM shopping_items")

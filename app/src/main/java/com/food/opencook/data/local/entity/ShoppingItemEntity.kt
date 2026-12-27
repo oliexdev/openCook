@@ -24,7 +24,8 @@ import androidx.room.PrimaryKey
 /**
  * One shopping-list line. Client-generated UUID id so it syncs like recipes.
  * [quantity] + [unit] are numeric/structured so same-unit items can be summed
- * (400 g + 100 g = 500 g); both null for a plain manual entry.
+ * (400 g + 100 g = 500 g); both null for a plain manual entry, and when the dishes want it in
+ * units that can't be summed (see [contributions]).
  */
 @Entity(tableName = "shopping_items")
 data class ShoppingItemEntity(
@@ -47,6 +48,10 @@ data class ShoppingItemEntity(
      * Distinct from [sourceRecipeId], which keeps the single first-dish provenance the
      * replace-the-dish flow relies on. */
     val sourceRecipeIds: String? = null,
+    /** Who wants how much of this line, as JSON; null on lines from before v8. The amount and
+     * source fields above are derived from it — read and write it only through
+     * [com.food.opencook.util.ShoppingContributions]. */
+    val contributions: String? = null,
     val createdAt: Long,
     val updatedAt: Long,
 )

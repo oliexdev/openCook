@@ -127,6 +127,7 @@ data class ShoppingItemBackup(
     val sourceDate: String? = null,
     val manual: Boolean = false,
     val sourceRecipeIds: String? = null,
+    val contributions: String? = null,
     val createdAt: Long = 0,
     val updatedAt: Long = 0,
 )

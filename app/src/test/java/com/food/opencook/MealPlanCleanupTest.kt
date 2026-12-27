@@ -45,8 +45,8 @@ internal class FakeMealPlanDao : MealPlanDao {
         entries.values.filter { it.date in dates }
     override suspend fun getForDateRange(start: String, end: String): List<MealPlanEntity> =
         entries.values.filter { it.date in start..end }
-    override suspend fun countForRecipeFrom(recipeId: String, from: String): Int =
-        entries.values.count { it.recipeId == recipeId && it.date >= from }
+    override suspend fun datesForRecipeFrom(recipeId: String, from: String): List<String> =
+        entries.values.filter { it.recipeId == recipeId && it.date >= from }.map { it.date }.distinct()
     override fun observeCookedSince(from: String): Flow<List<MealPlanEntity>> = throw NotImplementedError()
     override fun observeAllCooked(): Flow<List<MealPlanEntity>> = throw NotImplementedError()
     override fun observeCookedCount(recipeId: String): Flow<Int> = throw NotImplementedError()

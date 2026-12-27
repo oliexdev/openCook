@@ -37,10 +37,10 @@ interface MealPlanDao {
     @Query("SELECT * FROM meal_plan WHERE date >= :start AND date <= :end")
     suspend fun getForDateRange(start: String, end: String): List<MealPlanEntity>
 
-    /** How many times a recipe is still planned on [from] or later — "is this dish coming up
-     *  at all?", which decides whether its ingredients may leave the shopping list. */
-    @Query("SELECT COUNT(*) FROM meal_plan WHERE recipeId = :recipeId AND date >= :from")
-    suspend fun countForRecipeFrom(recipeId: String, from: String): Int
+    /** The days a recipe is still planned on, [from] or later — "when is this dish coming up?",
+     *  which decides how much of its ingredients may leave the shopping list. */
+    @Query("SELECT DISTINCT date FROM meal_plan WHERE recipeId = :recipeId AND date >= :from")
+    suspend fun datesForRecipeFrom(recipeId: String, from: String): List<String>
 
     /**
      * The household's cooking history from [from] on: every meal that was actually confirmed

@@ -18,6 +18,8 @@
 
 package com.food.opencook
 
+import com.food.opencook.data.backup.toBackup
+import com.food.opencook.data.backup.toEntity
 import com.food.opencook.data.local.dao.PantryDao
 import com.food.opencook.data.local.dao.ShoppingDao
 import com.food.opencook.data.local.entity.IngredientEntity
@@ -28,9 +30,12 @@ import com.food.opencook.data.local.relation.RecipeWithDetails
 import com.food.opencook.repository.PantryRepository
 import com.food.opencook.repository.ShoppingRepository
 import com.food.opencook.sync.Hlc
+import com.food.opencook.sync.MessageCodec
 import com.food.opencook.sync.MessageRecorder
+import com.food.opencook.sync.ShoppingMessageEncoder
 import com.food.opencook.sync.Stamper
 import com.food.opencook.sync.SyncTrigger
+import com.food.opencook.util.ShoppingContributions
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -49,16 +54,8 @@ private class InMemoryShoppingDao : ShoppingDao {
         items.find { !it.checked && it.text.equals(text, ignoreCase = true) }
     override suspend fun getChecked(): List<ShoppingItemEntity> = items.filter { it.checked }
     override suspend fun getAll(): List<ShoppingItemEntity> = items.toList()
-    override suspend fun getBySource(recipeId: String, date: String): List<ShoppingItemEntity> =
-        items.filter { it.sourceRecipeId == recipeId && it.sourceDate == date && !it.checked }
-    override suspend fun getAllBySource(recipeId: String, date: String): List<ShoppingItemEntity> =
-        items.filter { it.sourceRecipeId == recipeId && it.sourceDate == date }
-    override suspend fun countBySource(recipeId: String, date: String): Int =
-        getAllBySource(recipeId, date).size
-    override suspend fun countOpenBySource(recipeId: String, date: String): Int =
-        getBySource(recipeId, date).size
-    override suspend fun getOpenByRecipe(recipeId: String): List<ShoppingItemEntity> =
-        items.filter { it.sourceRecipeId == recipeId && !it.checked }
+    override suspend fun getByRecipe(recipeId: String): List<ShoppingItemEntity> =
+        items.filter { recipeId in it.sourceRecipeIds?.split(',').orEmpty() }
     override suspend fun distinctTexts(): List<String> = items.map { it.text }.distinct()
     override suspend fun upsert(item: ShoppingItemEntity) {
         items.removeAll { it.id == item.id }
@@ -172,11 +169,11 @@ class ShoppingConsolidationTest {
     }
 
     /** A dish for the add paths. */
-    private fun recipe(id: String, vararg ingredients: Pair<String, Double>): RecipeWithDetails =
+    private fun recipe(id: String, vararg ingredients: Pair<String, Double>, unit: String = "g"): RecipeWithDetails =
         RecipeWithDetails(
             recipe = RecipeEntity(id = id, name = "R-$id", createdAt = 0, updatedAt = 0),
             ingredients = ingredients.mapIndexed { i, (name, qty) ->
-                IngredientEntity(id = "$id-$i", recipeId = id, position = i, quantity = qty, unit = "g", name = name)
+                IngredientEntity(id = "$id-$i", recipeId = id, position = i, quantity = qty, unit = unit, name = name)
             },
             instructions = emptyList(),
             images = emptyList(),
@@ -250,9 +247,9 @@ class ShoppingConsolidationTest {
         assertEquals("r1,r2", dao.items.single().sourceRecipeIds)
 
         r.addFromRecipe(recipe("r1", "Zwiebeln" to 500.0))
-        // r2 still needs it, so the shared line survives instead of being cleared away.
-        assertEquals(1, dao.items.size)
-        assertEquals("r1,r2", dao.items.single().sourceRecipeIds)
+        // r2 still needs it, so the shared line survives — and r1 counts once, not twice.
+        assertEquals("r2,r1", dao.items.single().sourceRecipeIds)
+        assertEquals(700.0, dao.items.single().quantity!!, 0.0001)
     }
 
     @Test
@@ -275,6 +272,98 @@ class ShoppingConsolidationTest {
         val item = dao.items.single()
         assertEquals("r1,r2", item.sourceRecipeIds)
         assertEquals(4.0, item.quantity!!, 0.0001)
+    }
+
+    // --- One line per ingredient, each dish with its own share of it (#68) --------------
+
+    private val names = mapOf("r1" to "Tomato Soup", "r2" to "Rice Pilaf")
+
+    @Test
+    fun `different units stand side by side instead of being dropped`() = runTest {
+        val dao = InMemoryShoppingDao()
+        val r = repo(dao)
+        r.addFromRecipe(recipe("r1", "Rice" to 2.0, unit = "cups"))
+        r.addFromRecipe(recipe("r2", "Rice" to 300.0))
+        val item = dao.items.single()
+        assertNull(item.quantity) // no single total; an older app shows just "Rice"
+        assertNull(item.unit)
+        assertEquals(listOf("Tomato Soup (2 cups)", "Rice Pilaf (300 g)"), ShoppingContributions.neededFor(item, names))
+        assertEquals("2 cups + 300 g", ShoppingContributions.amountText(item))
+
+        // A second tap on a dish whose only line was started by another one changes nothing.
+        assertNull(r.addFromRecipe(recipe("r2", "Rice" to 300.0)))
+
+        // With the cups gone, the rest has a total again.
+        r.removeOpenForRecipe("r1")
+        assertEquals(300.0, dao.items.single().quantity!!, 0.0001)
+        assertEquals("g", dao.items.single().unit)
+        assertEquals(listOf("Rice Pilaf"), ShoppingContributions.neededFor(dao.items.single(), names))
+    }
+
+    @Test
+    fun `one dish may need the same ingredient in two units`() = runTest {
+        val dao = InMemoryShoppingDao()
+        val r = repo(dao)
+        r.addItem("Butter", quantity = 100.0, unit = "g", sourceRecipeId = "r1")
+        r.addItem("Butter", quantity = 1.0, unit = "EL", sourceRecipeId = "r1")
+        r.addItem("Butter", quantity = 50.0, unit = "g", sourceRecipeId = "r1")
+        r.addItem("Butter", quantity = 2.0, unit = "EL", sourceRecipeId = "gone") // recipe not on this phone
+        val item = dao.items.single()
+        assertEquals("150 g + 3 EL", ShoppingContributions.amountText(item))
+        assertEquals(listOf("Tomato Soup (150 g + 1 EL)"), ShoppingContributions.neededFor(item, names))
+    }
+
+    @Test
+    fun `a total is split by dish, but one dish alone does not repeat it`() = runTest {
+        val dao = InMemoryShoppingDao()
+        val r = repo(dao)
+        r.addItem("Milch", manual = true)
+        r.addItem("Milch", quantity = 0.1, unit = "l", sourceRecipeId = "r1")
+        assertEquals("0.1 l", ShoppingContributions.amountText(dao.items.single()))
+        assertEquals(listOf("Tomato Soup"), ShoppingContributions.neededFor(dao.items.single(), names))
+
+        r.addItem("Milch", quantity = 0.2, unit = "l", sourceRecipeId = "r2")
+        assertEquals("0.3 l", ShoppingContributions.amountText(dao.items.single()))
+        assertEquals(
+            listOf("Tomato Soup (0.1 l)", "Rice Pilaf (0.2 l)"),
+            ShoppingContributions.neededFor(dao.items.single(), names),
+        )
+    }
+
+    /** Lines from before the shares existed, or changed by a phone that doesn't know them. */
+    @Test
+    fun `a line without trustworthy shares keeps its amount`() = runTest {
+        val dao = InMemoryShoppingDao()
+        val r = repo(dao)
+        dao.upsert(
+            ShoppingItemEntity(
+                id = "old", text = "Nudeln", quantity = 500.0, unit = "g",
+                sourceRecipeId = "r1", sourceDate = "2026-08-15", sourceRecipeIds = "r1,r2",
+                createdAt = 0, updatedAt = 0,
+            ),
+        )
+        r.addItem("Nudeln", quantity = 100.0, unit = "g", sourceRecipeId = "r3")
+        assertEquals(600.0, dao.items.single().quantity!!, 0.0001)
+        assertEquals("r1,r2,r3", dao.items.single().sourceRecipeIds)
+        r.removeOpenForRecipe("r1") // its part of the 500 g is unknown, so nothing is taken
+        assertEquals(600.0, dao.items.single().quantity!!, 0.0001)
+
+        // An older app summed 50 g on top without touching the shares.
+        dao.upsert(dao.items.single().copy(quantity = 650.0))
+        r.addItem("Nudeln", quantity = 10.0, unit = "g", sourceRecipeId = "r3")
+        assertEquals(660.0, dao.items.single().quantity!!, 0.0001)
+    }
+
+    @Test
+    fun `the shares survive backup and sync encoding`() = runTest {
+        val dao = InMemoryShoppingDao()
+        val r = repo(dao)
+        r.addItem("Rice", quantity = 2.0, unit = "cups", sourceRecipeId = "r1", sourceDate = "2026-08-15")
+        r.addItem("Rice", quantity = 300.0, unit = "g", sourceRecipeId = "r2")
+        val item = dao.items.single()
+        assertEquals(item, item.toBackup().toEntity())
+        val sent = ShoppingMessageEncoder.encode(item).single { it.column == "contributions" }
+        assertEquals(item.contributions, MessageCodec.decodeString(sent.value))
     }
 
     // --- Undo of a single "add this dish to the list" ---------------------------------
@@ -305,6 +394,17 @@ class ShoppingConsolidationTest {
         assertEquals("r1", item.sourceRecipeIds)
     }
 
+    @Test
+    fun `undo restores a row the same add merged into twice`() = runTest {
+        val dao = InMemoryShoppingDao()
+        val r = repo(dao)
+        r.addFromRecipe(recipe("r1", "Butter" to 1.0, unit = "EL"))
+        val before = dao.items.single()
+        val undo = r.addFromRecipe(recipe("r2", "Butter" to 100.0, "Butter" to 50.0))
+        r.undoAddFromRecipe(undo!!)
+        assertEquals(before, dao.items.single())
+    }
+
     /** Two lines of the *same* recipe landing on one row: the row is this call's own doing,
      *  so undo must delete it rather than restore a "before" that never existed. */
     @Test
@@ -324,20 +424,27 @@ class ShoppingConsolidationTest {
         val dao = InMemoryShoppingDao()
         val r = repo(dao)
         r.addFromRecipe(recipe("r1", "Basilikum" to 1.0), sourceDate = "2026-08-15")
-        val removed = r.removeContributionOf("r1")
+        val removed = r.removeContributionOf("r1", "2026-08-15")
         assertEquals(1, removed.size)
         assertTrue(dao.items.isEmpty())
     }
 
     @Test
-    fun `a line another dish also contributed to survives`() = runTest {
+    fun `a line another dish also contributed to goes back to that dish's share`() = runTest {
         val dao = InMemoryShoppingDao()
         val r = repo(dao)
         r.addFromRecipe(recipe("r1", "Nudeln" to 400.0), sourceDate = "2026-08-15")
         r.addFromRecipe(recipe("r2", "Nudeln" to 100.0), sourceDate = "2026-08-15")
 
-        assertTrue(r.removeContributionOf("r1").isEmpty())
-        assertEquals(500.0, dao.items.single().quantity!!, 0.0001)
+        val before = dao.items.single()
+        val removed = r.removeContributionOf("r1", "2026-08-15")
+        val item = dao.items.single()
+        assertEquals(100.0, item.quantity!!, 0.0001)
+        assertEquals("r2", item.sourceRecipeIds)
+        assertEquals("r2", item.sourceRecipeId) // provenance passes on to who is left
+
+        r.importItems(removed)
+        assertEquals(before, dao.items.single())
     }
 
     /** Already in the trolley — changing the plan does not un-buy it. */
@@ -348,7 +455,7 @@ class ShoppingConsolidationTest {
         r.addFromRecipe(recipe("r1", "Zwiebeln" to 500.0), sourceDate = "2026-08-15")
         r.setChecked(dao.items.single().id, true)
 
-        assertTrue(r.removeContributionOf("r1").isEmpty())
+        assertTrue(r.removeContributionOf("r1", "2026-08-15").isEmpty())
         assertEquals(1, dao.items.size)
     }
 
@@ -360,17 +467,15 @@ class ShoppingConsolidationTest {
         r.addFromRecipe(recipe("r1", "Zwiebeln" to 500.0, "Hefe" to 1.0), sourceDate = "2026-08-15")
         val before = dao.items.sortedBy { it.text }.toList()
 
-        val removed = r.removeContributionOf("r1")
+        val removed = r.removeContributionOf("r1", "2026-08-15")
         assertTrue(dao.items.isEmpty())
         r.importItems(removed)
         assertEquals(before, dao.items.sortedBy { it.text })
     }
 
-    /** The same dish on two days shares one consolidated row, tagged with the first day only.
-     *  Removal is therefore recipe-wide — scoping it to a day would miss the row whenever the
-     *  days are deleted in the other order. */
+    /** The same dish on two days shares one row; deleting a day takes only that day's share. */
     @Test
-    fun `removal finds the row whichever day tagged it`() = runTest {
+    fun `deleting one of two days leaves the other its share`() = runTest {
         val dao = InMemoryShoppingDao()
         val r = repo(dao)
         r.addFromRecipe(recipe("r1", "Zwiebeln" to 500.0), sourceDate = "2026-08-18")
@@ -378,8 +483,52 @@ class ShoppingConsolidationTest {
         assertEquals("2026-08-18", dao.items.single().sourceDate)
         assertEquals(1000.0, dao.items.single().quantity!!, 0.0001)
 
-        assertEquals(1, r.removeContributionOf("r1").size)
+        r.removeContributionOf("r1", "2026-08-18", stillPlanned = listOf("2026-08-21"))
+        assertEquals(500.0, dao.items.single().quantity!!, 0.0001)
+        assertEquals("2026-08-21", dao.items.single().sourceDate)
+
+        r.removeContributionOf("r1", "2026-08-21")
         assertTrue(dao.items.isEmpty())
+    }
+
+    /** Shopped for once but planned twice: the one share has to feed the day that is left. */
+    @Test
+    fun `a share stays while another planned day has none of its own`() = runTest {
+        val dao = InMemoryShoppingDao()
+        val r = repo(dao)
+        r.addFromRecipe(recipe("r1", "Zwiebeln" to 500.0), sourceDate = "2026-08-18")
+        assertTrue(r.removeContributionOf("r1", "2026-08-18", stillPlanned = listOf("2026-08-21")).isEmpty())
+        assertTrue(r.removeContributionOf("r1", "2026-08-18", stillPlanned = listOf("2026-08-18")).isEmpty())
+        assertEquals(500.0, dao.items.single().quantity!!, 0.0001)
+    }
+
+    @Test
+    fun `a hand-added line outlives the dish that joined it`() = runTest {
+        val dao = InMemoryShoppingDao()
+        val r = repo(dao)
+        r.addItem("Milch", manual = true)
+        r.addFromRecipe(recipe("r1", "Milch" to 200.0), sourceDate = "2026-08-15")
+        assertEquals(200.0, dao.items.single().quantity!!, 0.0001)
+        r.removeOpenForRecipe("r1")
+        val item = dao.items.single()
+        assertNull(item.quantity)
+        assertNull(item.sourceRecipeIds)
+        assertTrue(item.manual)
+    }
+
+    /** Shares follow the dish to its new day, also on a line another dish started. */
+    @Test
+    fun `moving a dish moves its share only`() = runTest {
+        val dao = InMemoryShoppingDao()
+        val r = repo(dao)
+        r.addFromRecipe(recipe("r1", "Nudeln" to 400.0), sourceDate = "2026-08-15")
+        r.addFromRecipe(recipe("r2", "Nudeln" to 100.0), sourceDate = "2026-08-15")
+        r.moveSource("r2", "2026-08-15", "2026-08-17")
+        assertTrue(r.hasItemsFor("r1", "2026-08-15"))
+        assertFalse(r.hasItemsFor("r2", "2026-08-15"))
+        assertFalse(r.isProcured("r2", "2026-08-17"))
+        r.setChecked(dao.items.single().id, true)
+        assertTrue(r.isProcured("r2", "2026-08-17"))
     }
 
     @Test

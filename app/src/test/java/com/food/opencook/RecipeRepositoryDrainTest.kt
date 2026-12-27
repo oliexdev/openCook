@@ -237,11 +237,7 @@ private val noopShoppingDao = object : ShoppingDao {
     override suspend fun findOpenByText(text: String): ShoppingItemEntity? = null
     override suspend fun getChecked(): List<ShoppingItemEntity> = emptyList()
     override suspend fun getAll(): List<ShoppingItemEntity> = emptyList()
-    override suspend fun getBySource(recipeId: String, date: String): List<ShoppingItemEntity> = emptyList()
-    override suspend fun getAllBySource(recipeId: String, date: String): List<ShoppingItemEntity> = emptyList()
-    override suspend fun countBySource(recipeId: String, date: String): Int = 0
-    override suspend fun countOpenBySource(recipeId: String, date: String): Int = 0
-    override suspend fun getOpenByRecipe(recipeId: String): List<ShoppingItemEntity> = emptyList()
+    override suspend fun getByRecipe(recipeId: String): List<ShoppingItemEntity> = emptyList()
     override suspend fun distinctTexts(): List<String> = emptyList()
     override suspend fun upsert(item: ShoppingItemEntity) {}
     override suspend fun deleteById(id: String) {}

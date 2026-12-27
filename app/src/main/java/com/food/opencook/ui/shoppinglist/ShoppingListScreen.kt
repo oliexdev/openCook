@@ -109,7 +109,6 @@ import com.food.opencook.ui.components.SwipeConfirmLayer
 import com.food.opencook.ui.theme.Spacing
 import com.food.opencook.util.GroceryCategories
 import com.food.opencook.util.GroceryCategory
-import com.food.opencook.util.Numbers
 
 /**
  * The shopping-list view, hosted as one segment of the "Einkauf" tab (see ShoppingHubScreen).
@@ -527,14 +526,14 @@ private fun ShoppingRow(
                 Checkbox(checked = item.checked, onCheckedChange = onToggle)
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = Numbers.displayIngredient(item.quantity, item.unit, item.text),
+                        text = listOfNotNull(row.amount, item.text).joinToString(" "),
                         style = MaterialTheme.typography.bodyLarge,
                         textDecoration = if (item.checked) TextDecoration.LineThrough else null,
                         color = if (item.checked) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface,
                     )
-                    if (row.recipeNames.isNotEmpty()) {
+                    if (row.neededFor.isNotEmpty()) {
                         Text(
-                            text = stringResource(R.string.shopping_needed_for, row.recipeNames.joinToString(", ")),
+                            text = stringResource(R.string.shopping_needed_for, row.neededFor.joinToString(", ")),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

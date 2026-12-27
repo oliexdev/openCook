@@ -274,6 +274,7 @@ class MessageApplier @Inject constructor(
                         sourceDate = str("sourceDate"),
                         manual = MessageCodec.isTrue(winning["manual"]),
                         sourceRecipeIds = str("sourceRecipeIds"),
+                        contributions = str("contributions"),
                         createdAt = now,
                         updatedAt = now,
                     ),

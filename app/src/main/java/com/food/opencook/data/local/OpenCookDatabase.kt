@@ -74,7 +74,8 @@ import com.food.opencook.data.local.entity.ShoppingItemEntity
     // v3: grocery_overrides (learned "name → aisle" corrections; synced).
     // v4: ingredient_links (learned "not the same product" distinctions; synced).
     // v5: meal_plan.slot (nullable TEXT; null = the primary slot, resolved at read time).
-    version = 7,
+    // v8: shopping_items.contributions (nullable TEXT; which dish wants how much of a line).
+    version = 8,
     exportSchema = true,
 )
 abstract class OpenCookDatabase : RoomDatabase() {

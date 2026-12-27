@@ -42,6 +42,7 @@ fun ShoppingItemEntity.toBackup() = ShoppingItemBackup(
     sourceDate = sourceDate,
     manual = manual,
     sourceRecipeIds = sourceRecipeIds,
+    contributions = contributions,
     createdAt = createdAt,
     updatedAt = updatedAt,
 )
@@ -57,6 +58,7 @@ fun ShoppingItemBackup.toEntity() = ShoppingItemEntity(
     sourceDate = sourceDate,
     manual = manual,
     sourceRecipeIds = sourceRecipeIds,
+    contributions = contributions,
     createdAt = createdAt,
     updatedAt = updatedAt,
 )

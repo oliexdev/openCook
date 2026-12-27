@@ -64,10 +64,10 @@ class MealPlanRepository @Inject constructor(
     suspend fun getForDateRange(start: String, end: String): List<MealPlanEntity> =
         mealPlanDao.getForDateRange(start, end)
 
-    /** Is this dish still on the plan for [from] or later? Days gone by don't count — nobody
-     *  shops for a meal that has already passed. */
-    suspend fun isPlannedFrom(recipeId: String, from: String): Boolean =
-        mealPlanDao.countForRecipeFrom(recipeId, from) > 0
+    /** The days this dish is still on the plan for, [from] or later. Days gone by don't count —
+     *  nobody shops for a meal that has already passed. */
+    suspend fun plannedDatesFrom(recipeId: String, from: String): List<String> =
+        mealPlanDao.datesForRecipeFrom(recipeId, from)
 
     /** Confirmed-cooked entries from [from] on — feeds the plan list's retrospective teaser. */
     fun observeCookedSince(from: String): Flow<List<MealPlanEntity>> = mealPlanDao.observeCookedSince(from)

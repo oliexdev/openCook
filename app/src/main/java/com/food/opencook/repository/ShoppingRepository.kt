@@ -23,6 +23,8 @@ import com.food.opencook.data.local.entity.ShoppingItemEntity
 import com.food.opencook.data.local.relation.RecipeWithDetails
 import com.food.opencook.util.IngredientMatch
 import com.food.opencook.util.Numbers
+import com.food.opencook.util.ShoppingContribution
+import com.food.opencook.util.ShoppingContributions
 import com.food.opencook.sync.MessageRecorder
 import com.food.opencook.sync.ShoppingMessageEncoder
 import kotlinx.coroutines.flow.Flow
@@ -59,18 +61,50 @@ class ShoppingRepository @Inject constructor(
      * on record saying anyone shopped for that day.
      */
     suspend fun isProcured(recipeId: String, date: String): Boolean =
-        shoppingDao.countBySource(recipeId, date) > 0 && shoppingDao.countOpenBySource(recipeId, date) == 0
+        linesOf(recipeId, date).let { lines -> lines.isNotEmpty() && lines.all { it.checked } }
 
     /** Are this dish's ingredients on the shopping list for [date] at all (bought or still open)? */
     suspend fun hasItemsFor(recipeId: String, date: String): Boolean =
-        shoppingDao.countBySource(recipeId, date) > 0
+        linesOf(recipeId, date).isNotEmpty()
+
+    /** The lines [recipeId] has a share in (any state) — for [date], or for any day. */
+    private suspend fun linesOf(recipeId: String, date: String? = null): List<ShoppingItemEntity> =
+        shoppingDao.getByRecipe(recipeId)
+            .filter { line -> ShoppingContributions.of(line).any { it.isFrom(recipeId, date) } }
+
+    /**
+     * Take [recipeId]'s share — for [date], or for every day — off [lines]. What other dishes
+     * or a hand-add want stays; a line nobody else wants goes. Returns the lines as they were,
+     * which is all [importItems] needs to undo it.
+     */
+    private suspend fun subtract(
+        lines: List<ShoppingItemEntity>,
+        recipeId: String,
+        date: String? = null,
+    ): List<ShoppingItemEntity> {
+        val now = System.currentTimeMillis()
+        lines.forEach { line ->
+            val rest = ShoppingContributions.of(line).filterNot { it.isFrom(recipeId, date) }
+            if (rest.isEmpty()) {
+                shoppingDao.deleteById(line.id)
+                messageRecorder.record(ShoppingMessageEncoder.tombstone(line.id))
+            } else {
+                val updated = ShoppingContributions.apply(line, rest).copy(updatedAt = now)
+                shoppingDao.upsert(updated)
+                messageRecorder.record(ShoppingMessageEncoder.encode(updated))
+            }
+        }
+        return lines
+    }
 
     /** Re-tag a dish's shopping items from [fromDate] to [toDate] when the dish is rescheduled,
      *  so provenance ("which day is this for?") follows the move. */
     suspend fun moveSource(recipeId: String, fromDate: String, toDate: String) {
         val now = System.currentTimeMillis()
-        shoppingDao.getAllBySource(recipeId, fromDate).forEach { item ->
-            val updated = item.copy(sourceDate = toDate, updatedAt = now)
+        linesOf(recipeId, fromDate).forEach { item ->
+            val shares = ShoppingContributions.of(item)
+                .map { if (it.isFrom(recipeId, fromDate)) it.copy(date = toDate) else it }
+            val updated = ShoppingContributions.apply(item, shares).copy(updatedAt = now)
             shoppingDao.upsert(updated)
             messageRecorder.record(ShoppingMessageEncoder.encode(updated))
         }
@@ -106,52 +140,25 @@ class ShoppingRepository @Inject constructor(
         val now = System.currentTimeMillis()
         val cleanUnit = unit?.trim()?.takeIf { it.isNotEmpty() }
 
-        // Consolidate into an existing open item of the same name. Same unit (or
-        // both unit-less) → sum the numbers (400 g + 100 g = 500 g). Different
-        // units can't be summed → keep the existing quantity, but still latch [manual]
-        // (otherwise a hand-add onto a pantry-hidden "200 ml Milch" stays hidden, #56). The single
-        // [sourceRecipeId] provenance stays with whichever dish contributed first,
-        // but every contributing dish accumulates in [sourceRecipeIds] for the label,
-        // and a manual touch latches [manual] on so the line beats the pantry cover.
+        // Consolidate into an existing open item of the same name: one line per ingredient, on
+        // which every dish keeps its own share. Same unit → they add up (400 g + 100 g = 500 g);
+        // different units stand side by side (#68), see [ShoppingContributions]. A
+        // manual touch latches [manual] on so the line beats the pantry cover (#56).
         val existing = shoppingDao.findOpenByText(trimmed)
-        val item = when {
-            existing == null -> ShoppingItemEntity(
-                id = UUID.randomUUID().toString(),
-                text = trimmed,
-                quantity = quantity,
-                unit = cleanUnit,
-                checked = false,
-                position = (now % Int.MAX_VALUE).toInt(),
-                sourceRecipeId = sourceRecipeId,
-                sourceDate = sourceDate,
-                manual = manual,
-                sourceRecipeIds = sourceRecipeId,
-                createdAt = now,
-                updatedAt = now,
-            )
-            existing.unit == cleanUnit -> existing.copy(
-                quantity = sumOrNull(existing.quantity, quantity),
-                manual = existing.manual || manual,
-                sourceRecipeIds = mergeSources(existing.sourceRecipeIds, sourceRecipeId),
-                updatedAt = now,
-            )
-            manual && !existing.manual -> existing.copy(manual = true, updatedAt = now)
-            else -> existing // different units — leave as is
-        }
+        val line = existing ?: ShoppingItemEntity(
+            id = UUID.randomUUID().toString(),
+            text = trimmed,
+            position = (now % Int.MAX_VALUE).toInt(),
+            createdAt = now,
+            updatedAt = now,
+        )
+        val share = ShoppingContribution(sourceRecipeId?.takeIf { it.isNotBlank() }, sourceDate, quantity, cleanUnit)
+        val shares = ShoppingContributions.plus(existing?.let(ShoppingContributions::of).orEmpty(), share)
+        val item = ShoppingContributions.apply(line, shares)
+            .copy(manual = line.manual || manual, updatedAt = now)
         shoppingDao.upsert(item)
         messageRecorder.record(ShoppingMessageEncoder.encode(item))
         return item.id to existing
-    }
-
-    private fun sumOrNull(a: Double?, b: Double?): Double? =
-        if (a == null && b == null) null else (a ?: 0.0) + (b ?: 0.0)
-
-    /** Append [add] to the comma-separated id set, preserving order and dropping dups. */
-    private fun mergeSources(existing: String?, add: String?): String? {
-        if (add.isNullOrBlank()) return existing
-        val ids = existing?.split(',')?.filter { it.isNotBlank() }.orEmpty()
-        if (add in ids) return existing
-        return (ids + add).joinToString(",")
     }
 
     /**
@@ -166,38 +173,34 @@ class ShoppingRepository @Inject constructor(
         messageRecorder.record(checked.flatMap { ShoppingMessageEncoder.tombstone(it.id) })
     }
 
-    /** Remove still-open items that came from a recipe (across all days); checked items stay. */
+    /** Take a deleted recipe's share off the still-open items (across all days); checked items stay. */
     suspend fun removeOpenForRecipe(recipeId: String) {
-        val open = shoppingDao.getOpenByRecipe(recipeId)
-        open.forEach { shoppingDao.deleteById(it.id) }
-        messageRecorder.record(open.flatMap { ShoppingMessageEncoder.tombstone(it.id) })
+        subtract(linesOf(recipeId).filterNot { it.checked }, recipeId)
     }
 
     /**
-     * Take a dish's ingredients back off the list once that dish has left the plan for good —
-     * but only the lines that are **solely** its doing and still open, returned so the
-     * deletion can be undone as one piece.
+     * Take a dish's share off the list once it was removed from [date] in the plan — exactly
+     * its own share, so "Nudeln 500 g" built from 400 g + 100 g goes back to the other dish's
+     * 100 g. Returns the lines as they were, so the removal can be undone as one piece.
      *
-     * Scoped to the recipe rather than to a (recipe, day) pair, because the same dish planned
-     * on two days shares one consolidated row that records only the first of them. Deciding
-     * *whether* the dish is really gone is the caller's job — it is a question about the plan,
-     * not about the list (see `MealPlanRepository.isPlannedFrom`).
+     * [stillPlanned] are the days the same dish is still coming up on. None → all of it goes,
+     * whichever day it was added for. Otherwise only [date]'s share does, and only if every
+     * remaining day has its own: a list generated once for both must keep feeding the other.
      *
-     * Two deliberate exclusions. A line several dishes contributed to stays: "Nudeln 500 g"
-     * built from 400 g + 100 g cannot be unpicked here, since a row records *who* contributed
-     * but not *how much* each did, and taking the whole line would rob the other dish. And a
-     * checked line stays because it is already in the trolley — the plan changing does not
+     * A checked line stays because it is already in the trolley — the plan changing does not
      * un-buy it.
      */
-    suspend fun removeContributionOf(recipeId: String): List<ShoppingItemEntity> {
-        val own = shoppingDao.getOpenByRecipe(recipeId).filter { item ->
-            item.sourceRecipeIds?.split(',')?.filter { it.isNotBlank() } == listOf(recipeId)
+    suspend fun removeContributionOf(
+        recipeId: String,
+        date: String,
+        stillPlanned: Collection<String> = emptyList(),
+    ): List<ShoppingItemEntity> {
+        val day = when {
+            stillPlanned.isEmpty() -> null
+            date !in stillPlanned && stillPlanned.all { hasItemsFor(recipeId, it) } -> date
+            else -> return emptyList()
         }
-        own.forEach { item ->
-            shoppingDao.deleteById(item.id)
-            messageRecorder.record(ShoppingMessageEncoder.tombstone(item.id))
-        }
-        return own
+        return subtract(linesOf(recipeId, day).filterNot { it.checked }, recipeId, day)
     }
 
     /** Wipe the entire shopping list (tombstoned, so the clear syncs across devices). */
@@ -249,23 +252,6 @@ class ShoppingRepository @Inject constructor(
         item.manual || !IngredientMatch.containsLike(pantryNames, item.text)
 
     /**
-     * Drop whatever is left of a dish once nothing of it is visible any more, so a re-add
-     * starts from a clean slate instead of piling its quantities onto a row nobody can see.
-     *
-     * Only lines that are **solely** this dish's doing go. A line another dish also needs
-     * belongs to that one too (same reasoning as [removeContributionOf], which cannot unpick
-     * who contributed how much) and is left alone — being invisible, it blocks nothing either.
-     */
-    private suspend fun clearHiddenRemainderOf(recipeId: String, rows: List<ShoppingItemEntity>) {
-        val own = rows.filter {
-            it.sourceRecipeIds?.split(',')?.filter { id -> id.isNotBlank() } == listOf(recipeId)
-        }
-        if (own.isEmpty()) return
-        own.forEach { shoppingDao.deleteById(it.id) }
-        messageRecorder.record(own.flatMap { ShoppingMessageEncoder.tombstone(it.id) })
-    }
-
-    /**
      * Add a recipe's ingredients to the list (amount → quantity). [sourceDate] tags the
      * items with their planned day so the "not found" flow can find the dish to replace.
      *
@@ -293,10 +279,12 @@ class ShoppingRepository @Inject constructor(
         val rid = recipe.recipe.id
         val pantryNames = pantryRepository.stockedNames()
         val existing =
-            if (sourceDate != null) shoppingDao.getAllBySource(rid, sourceDate)
-            else shoppingDao.getOpenByRecipe(rid)
+            if (sourceDate != null) linesOf(rid, sourceDate)
+            else linesOf(rid).filterNot { it.checked }
         if (existing.any { isVisible(it, pantryNames) }) return null
-        clearHiddenRemainderOf(rid, existing)
+        // Nothing of it is visible any more: start from a clean slate instead of piling the
+        // quantities onto lines nobody can see.
+        subtract(existing, rid, sourceDate)
 
         val created = mutableListOf<String>()
         val modified = mutableListOf<ShoppingItemEntity>()
@@ -320,12 +308,12 @@ class ShoppingRepository @Inject constructor(
      * set. Rows created *and then* added to again by a second line of the same recipe are
      * simply removed — their "before" state belongs to this same call and must not survive.
      *
-     * Not a general "remove this recipe": that is [removeOpenForRecipe], which cannot restore
-     * an amount another dish had contributed first.
+     * Not a general "remove this recipe": that is [removeOpenForRecipe].
      */
     suspend fun undoAddFromRecipe(undo: ShoppingAddUndo) {
         val createdIds = undo.created.toSet()
-        undo.modified.filterNot { it.id in createdIds }.forEach { before ->
+        // A recipe naming an ingredient twice touched the row twice: only the first is "before".
+        undo.modified.filterNot { it.id in createdIds }.distinctBy { it.id }.forEach { before ->
             shoppingDao.upsert(before)
             messageRecorder.record(ShoppingMessageEncoder.encode(before))
         }
@@ -336,9 +324,8 @@ class ShoppingRepository @Inject constructor(
     }
 
     /**
-     * "Ingredient not found → replace the dish": drop the open items uniquely from
-     * the old dish on [date] and add the alternative recipe's ingredients instead.
-     * Consolidated (shared) lines keep their first-dish provenance and are left be.
+     * "Ingredient not found → replace the dish": take the old dish's share for [date] off
+     * the open items and add the alternative recipe's ingredients instead.
      */
     suspend fun replaceMealContribution(
         oldRecipeId: String,
@@ -346,10 +333,7 @@ class ShoppingRepository @Inject constructor(
         newRecipe: RecipeWithDetails,
         scale: Double = 1.0,
     ) {
-        shoppingDao.getBySource(oldRecipeId, date).forEach { item ->
-            shoppingDao.deleteById(item.id)
-            messageRecorder.record(ShoppingMessageEncoder.tombstone(item.id))
-        }
+        subtract(linesOf(oldRecipeId, date).filterNot { it.checked }, oldRecipeId, date)
         addFromRecipe(newRecipe, sourceDate = date, scale = scale)
     }
 }
