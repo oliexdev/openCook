@@ -22,6 +22,7 @@ import com.food.opencook.data.local.entity.IngredientEntity
 import com.food.opencook.data.local.entity.RecipeEntity
 import com.food.opencook.data.local.relation.RecipeWithDetails
 import com.food.opencook.ui.mealplan.MealPlanner
+import com.food.opencook.util.RecipeAvailability
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -499,5 +500,14 @@ class MealPlannerTest {
         )
         assertEquals("BIG", result[today]?.recipeId)
         assertEquals("BIG", result[today.plusDays(1)]?.recipeId)
+    }
+
+    /** #69: a heading is no ingredient, so it can't be the one thing missing. */
+    @Test
+    fun ingredientHeadingsDontCountAsMissing() {
+        val dish = recipe("A", "Sonstiges", ingredients = listOf("Für das Rührei:", "Ei"))
+        assertEquals(emptyList<String>(), RecipeAvailability.missing(dish, setOf("ei")))
+        assertEquals(true, RecipeAvailability.isStocked(dish, setOf("ei")))
+        assertEquals(false, RecipeAvailability.isStocked(recipe("B", "Sonstiges", ingredients = listOf("Teig:")), emptySet()))
     }
 }

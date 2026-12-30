@@ -19,6 +19,7 @@
 package com.food.opencook.util
 
 import com.food.opencook.data.local.relation.RecipeSummary
+import com.food.opencook.data.local.relation.foods
 
 /**
  * "Can I cook this right now?" — the single definition of it.
@@ -35,7 +36,7 @@ object RecipeAvailability {
 
     /** Ingredient names the pantry does not cover. Empty means the dish is cookable now. */
     fun missing(recipe: RecipeSummary, pantry: Set<String>): List<String> =
-        recipe.ingredients.mapNotNull { ing ->
+        recipe.foods.mapNotNull { ing ->
             ing.name.trim().takeIf {
                 it.isNotEmpty() &&
                     !IngredientStaples.isStaple(it) &&
@@ -48,5 +49,5 @@ object RecipeAvailability {
      * counted as stocked: it is unfinished data, not a meal you can start cooking.
      */
     fun isStocked(recipe: RecipeSummary, pantry: Set<String>): Boolean =
-        recipe.ingredients.isNotEmpty() && missing(recipe, pantry).isEmpty()
+        recipe.foods.isNotEmpty() && missing(recipe, pantry).isEmpty()
 }

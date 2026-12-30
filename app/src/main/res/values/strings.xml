@@ -67,6 +67,8 @@
     <string name="review_nutrition">Nutrition</string>
     <string name="review_notes">Notes</string>
     <string name="review_add_ingredient">Add ingredient</string>
+    <string name="review_add_heading">Add heading</string>
+    <string name="review_heading_hint">Heading, e.g. Dough</string>
     <string name="review_add_step">Add step</string>
     <string name="review_paste_hint_ingredient">Ingredient — or paste a whole list</string>
     <string name="review_paste_hint_step">Describe the step — or paste all steps</string>
@@ -235,13 +237,14 @@
     <string name="wizard_step_details">Optional</string>
     <string name="wizard_step_summary">Summary</string>
     <string name="wizard_name_required">Please enter a title first.</string>
-    <string name="wizard_no_ingredients">No ingredients yet. Tap “Add ingredient”.</string>
+    <string name="wizard_no_ingredients">No ingredients yet. Tap “Ingredient”.</string>
     <string name="wizard_no_steps">No steps yet. Tap “Add step”.</string>
     <string name="wizard_summary_servings">%1$s servings</string>
     <string name="wizard_summary_no_image">No image selected.</string>
     <string name="wizard_ingredient_qty">Amount</string>
     <string name="wizard_ingredient_unit">Unit</string>
     <string name="wizard_ingredient_name">Ingredient</string>
+    <string name="wizard_ingredient_heading">Heading</string>
     <string name="wizard_step_move_up">Move up</string>
     <string name="wizard_step_move_down">Move down</string>
     <string name="wizard_time_none">Not specified</string>

@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -78,6 +79,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -86,6 +88,7 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.Canvas
@@ -129,6 +132,7 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalHapticFeedback
+import com.food.opencook.data.local.entity.IngredientHeading
 import sh.calvin.reorderable.DragGestureDetector
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -491,10 +495,36 @@ fun IngredientsStep(
         items = recipe.ingredients,
         key = { it.rowKey },
         emptyHint = stringResource(R.string.wizard_no_ingredients),
-        addLabel = stringResource(R.string.review_add_ingredient),
-        onAdd = { viewModel.addIngredient(index) },
         onMove = { from, to -> viewModel.moveIngredient(index, from, to) },
+        addButtons = {
+            // Two buttons share the row, so each shows just its noun; TalkBack reads the full action.
+            AddButton(
+                label = stringResource(R.string.wizard_ingredient_name),
+                description = stringResource(R.string.review_add_ingredient),
+                onClick = { viewModel.addIngredient(index) },
+            )
+            AddButton(
+                label = stringResource(R.string.wizard_ingredient_heading),
+                description = stringResource(R.string.review_add_heading),
+                onClick = { viewModel.addHeading(index) },
+            )
+        },
     ) { i, ingredient, modifier, fieldModifier ->
+        if (ingredient.isHeading) {
+            HeadingCard(
+                title = ingredient.name,
+                modifier = modifier,
+                fieldModifier = fieldModifier,
+                onChange = { v ->
+                    if ('\n' in v) viewModel.pasteIngredients(index, i, v)
+                    else viewModel.updateRecipe(index) {
+                        it.copy(ingredients = it.ingredients.mapIndexed { j, ing -> if (j == i) ing.copy(name = v) else ing })
+                    }
+                },
+                onRemove = { viewModel.removeIngredient(index, i) },
+            )
+            return@ReorderableCardList
+        }
         IngredientCard(
             ingredient = ingredient,
             modifier = modifier,
@@ -508,6 +538,39 @@ fun IngredientsStep(
             onApplySuggestion = { viewModel.applySuggestion(index, i) },
             onRemove = { viewModel.removeIngredient(index, i) },
         )
+    }
+}
+
+/** A sub-header between ingredients: one field, tinted so the groups stand out while scrolling. */
+@Composable
+private fun HeadingCard(
+    title: String,
+    modifier: Modifier,
+    fieldModifier: Modifier,
+    onChange: (String) -> Unit,
+    onRemove: () -> Unit,
+) {
+    Card(
+        modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+    ) {
+        Row(Modifier.padding(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = title,
+                onValueChange = onChange,
+                label = {
+                    Text(stringResource(
+                        if (title.isEmpty()) R.string.review_heading_hint else R.string.wizard_ingredient_heading,
+                    ))
+                },
+                singleLine = true,
+                modifier = Modifier.weight(1f).then(fieldModifier),
+            )
+            Spacer(Modifier.width(Spacing.xs))
+            IconButton(onClick = onRemove) {
+                Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.review_remove))
+            }
+        }
     }
 }
 
@@ -600,9 +663,10 @@ fun StepsStep(
         items = recipe.instructions,
         key = { it.rowKey },
         emptyHint = stringResource(R.string.wizard_no_steps),
-        addLabel = stringResource(R.string.review_add_step),
-        onAdd = { viewModel.addStep(index) },
         onMove = { from, to -> viewModel.moveStep(index, from, to) },
+        addButtons = {
+            AddButton(stringResource(R.string.review_add_step), onClick = { viewModel.addStep(index) })
+        },
     ) { i, step, modifier, fieldModifier ->
         StepCard(
             number = i + 1,
@@ -981,7 +1045,12 @@ fun SummaryStep(
                 modifier = Modifier.padding(top = Spacing.sm),
             )
             recipe.ingredients.filter { it.name.isNotBlank() }.forEach { ing ->
-                Text("• ${listOf(ing.quantity, ing.unit, ing.name).filter { it.isNotBlank() }.joinToString(" ")}")
+                if (ing.isHeading) Text(
+                    IngredientHeading.title(ing.name),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = Spacing.sm),
+                ) else Text("• ${listOf(ing.quantity, ing.unit, ing.name).filter { it.isNotBlank() }.joinToString(" ")}")
             }
         }
         if (recipe.instructions.any { it.text.isNotBlank() }) {
@@ -1015,8 +1084,8 @@ fun SummaryStep(
 // on with nothing to stop it (GitHub #13).
 
 /**
- * The ingredient/step editor list: a long press on a card's free area lifts it, and the add
- * button stays pinned below the list so it is reachable without scrolling to the end.
+ * The ingredient/step editor list: a long press on a card's free area lifts it, and the
+ * [addButtons] stay pinned below the list so they are reachable without scrolling to the end.
  * [card] gets its list position, its item, the modifier for the card itself and the one for
  * each of its text fields (see [CardLongPress]).
  */
@@ -1025,9 +1094,8 @@ private fun <T> ReorderableCardList(
     items: List<T>,
     key: (T) -> Any,
     emptyHint: String,
-    addLabel: String,
-    onAdd: () -> Unit,
     onMove: (from: Int, to: Int) -> Unit,
+    addButtons: @Composable RowScope.() -> Unit,
     card: @Composable (i: Int, item: T, modifier: Modifier, fieldModifier: Modifier) -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -1075,16 +1143,24 @@ private fun <T> ReorderableCardList(
                 }
             }
         }
-        FilledTonalButton(
-            onClick = onAdd,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.screen, vertical = Spacing.sm),
-        ) {
-            Icon(Icons.Outlined.Add, contentDescription = null)
-            Spacer(Modifier.width(Spacing.xs))
-            Text(addLabel)
-        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            content = addButtons,
+        )
+    }
+}
+
+/** One of the buttons below a [ReorderableCardList]; several share the width equally. */
+@Composable
+private fun RowScope.AddButton(label: String, description: String = label, onClick: () -> Unit) {
+    FilledTonalButton(
+        onClick = onClick,
+        modifier = Modifier.weight(1f).semantics { contentDescription = description },
+    ) {
+        Icon(Icons.Outlined.Add, contentDescription = null)
+        Spacer(Modifier.width(Spacing.xs))
+        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

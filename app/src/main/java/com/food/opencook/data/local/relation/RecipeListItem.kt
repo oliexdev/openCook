@@ -23,6 +23,7 @@ import androidx.room.Embedded
 import androidx.room.Relation
 import com.food.opencook.data.local.entity.ImageEntity
 import com.food.opencook.data.local.entity.IngredientEntity
+import com.food.opencook.data.local.entity.isHeading
 import com.food.opencook.data.local.entity.RecipeEntity
 
 /**
@@ -35,6 +36,10 @@ interface RecipeSummary {
     val recipe: RecipeEntity
     val ingredients: List<IngredientEntity>
 }
+
+/** The recipe's ingredients without the headings between them — for everything that treats
+ *  the lines as food (shopping list, pantry, planner). */
+val RecipeSummary.foods: List<IngredientEntity> get() = ingredients.filterNot { it.isHeading }
 
 /**
  * A recipe as a list shows it: the row, its ingredients (search / "cookable now") and its

@@ -21,6 +21,7 @@ package com.food.opencook.repository
 import com.food.opencook.data.local.dao.ShoppingDao
 import com.food.opencook.data.local.entity.ShoppingItemEntity
 import com.food.opencook.data.local.relation.RecipeWithDetails
+import com.food.opencook.data.local.relation.foods
 import com.food.opencook.util.IngredientMatch
 import com.food.opencook.util.Numbers
 import com.food.opencook.util.ShoppingContribution
@@ -288,7 +289,7 @@ class ShoppingRepository @Inject constructor(
 
         val created = mutableListOf<String>()
         val modified = mutableListOf<ShoppingItemEntity>()
-        recipe.ingredients.sortedBy { it.position }
+        recipe.foods.sortedBy { it.position }
             .forEach { ingredient ->
                 val (id, before) = addItemTracked(
                     text = ingredient.name,

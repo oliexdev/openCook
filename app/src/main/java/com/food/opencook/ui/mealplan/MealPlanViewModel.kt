@@ -22,6 +22,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.food.opencook.data.local.entity.ShoppingItemEntity
 import com.food.opencook.data.local.relation.RecipeListItem
+import com.food.opencook.data.local.relation.foods
 import com.food.opencook.data.settings.SettingsRepository
 import com.food.opencook.repository.MealPlanRepository
 import com.food.opencook.repository.PantryRepository
@@ -370,7 +371,7 @@ class MealPlanViewModel @Inject constructor(
      *  "Alles da" badge, so "procured" matches what the user already sees. */
     private suspend fun fullyInPantry(recipeId: String, pantry: Set<String>): Boolean {
         val recipe = recipeRepository.getRecipeOnce(recipeId) ?: return false
-        val names = recipe.ingredients.map { it.name.trim() }.filter { it.isNotEmpty() }
+        val names = recipe.foods.map { it.name.trim() }.filter { it.isNotEmpty() }
         return names.isNotEmpty() && names.all { IngredientMatch.containsLike(pantry, it) }
     }
 

@@ -67,6 +67,8 @@
     <string name="review_nutrition">القيم الغذائية</string>
     <string name="review_notes">ملاحظات</string>
     <string name="review_add_ingredient">إضافة مكوّن</string>
+    <string name="review_add_heading">إضافة عنوان</string>
+    <string name="review_heading_hint">عنوان، مثل: العجين</string>
     <string name="review_add_step">إضافة خطوة</string>
     <string name="review_paste_hint_ingredient">مكوّن — أو الصق قائمة كاملة</string>
     <string name="review_paste_hint_step">صِف الخطوة — أو الصق كل الخطوات</string>
@@ -267,13 +269,14 @@
     <string name="wizard_step_details">اختياري</string>
     <string name="wizard_step_summary">الملخص</string>
     <string name="wizard_name_required">يرجى إدخال عنوان أولًا.</string>
-    <string name="wizard_no_ingredients">لا توجد مكونات بعد. اضغط على “إضافة مكوّن”.</string>
+    <string name="wizard_no_ingredients">لا توجد مكونات بعد. اضغط على “المكوّن”.</string>
     <string name="wizard_no_steps">لا توجد خطوات بعد. اضغط على “إضافة خطوة”.</string>
     <string name="wizard_summary_servings">%1$s حصص</string>
     <string name="wizard_summary_no_image">لم يتم اختيار صورة.</string>
     <string name="wizard_ingredient_qty">الكمية</string>
     <string name="wizard_ingredient_unit">الوحدة</string>
     <string name="wizard_ingredient_name">المكوّن</string>
+    <string name="wizard_ingredient_heading">عنوان</string>
     <string name="wizard_step_move_up">نقل لأعلى</string>
     <string name="wizard_step_move_down">نقل لأسفل</string>
     <string name="wizard_time_none">غير محدد</string>

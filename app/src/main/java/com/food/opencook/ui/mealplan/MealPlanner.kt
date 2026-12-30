@@ -19,6 +19,7 @@
 package com.food.opencook.ui.mealplan
 
 import com.food.opencook.data.local.relation.RecipeSummary
+import com.food.opencook.data.local.relation.foods
 import com.food.opencook.util.DurationFormat
 import com.food.opencook.util.IngredientMatch
 import com.food.opencook.util.IngredientStaples
@@ -493,7 +494,7 @@ object MealPlanner {
      *  hero ("Hähnchenbrust …"); fall back to the first protein-bearing ingredient. */
     private fun mainProtein(recipe: RecipeSummary): String? =
         ProteinGroups.groupOf(recipe.recipe.name.orEmpty())
-            ?: recipe.ingredients.firstNotNullOfOrNull { ProteinGroups.groupOf(it.name) }
+            ?: recipe.foods.firstNotNullOfOrNull { ProteinGroups.groupOf(it.name) }
 
     /** Total time in minutes, falling back to prep + cook when totalTime is absent. */
     private fun effectiveMinutes(recipe: RecipeSummary): Double? {
@@ -505,4 +506,4 @@ object MealPlanner {
 }
 
 private fun RecipeSummary.ingredientNames(): Set<String> =
-    ingredients.map { it.name.lowercase().trim() }.filter { it.isNotEmpty() }.toSet()
+    foods.map { it.name.lowercase().trim() }.filter { it.isNotEmpty() }.toSet()

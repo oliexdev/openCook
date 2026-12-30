@@ -52,7 +52,7 @@ class SuggestionRepository @Inject constructor(
             pantryDao.allNames() +
             productCacheDao.distinctNames()
         return dedupePreservingOrder(
-            own.map { it.trim() }.filter { it.isNotEmpty() } + CommonGroceries.LIST,
+            own.map { it.trim() }.filter { it.isNotEmpty() && !it.endsWith(':') } + CommonGroceries.LIST,
         )
     }
 

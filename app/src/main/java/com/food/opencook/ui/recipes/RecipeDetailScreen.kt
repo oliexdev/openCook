@@ -106,6 +106,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import com.food.opencook.data.local.entity.IngredientHeading
+import com.food.opencook.data.local.entity.isHeading
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -699,7 +703,18 @@ private fun IngredientsSection(
         val factor = Numbers.scaleFor(baseServings, effectiveServings ?: (baseServings ?: 1))
         // A tap ticks an ingredient off — got it out, or used it — and a second tap undoes it.
         Column {
-            data.ingredients.sortedBy { it.position }.forEach { ing ->
+            data.ingredients.sortedBy { it.position }.forEachIndexed { i, ing ->
+                if (ing.isHeading) {
+                    Text(
+                        IngredientHeading.title(ing.name),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(top = if (i > 0) Spacing.md else Spacing.xs, bottom = Spacing.xs)
+                            .semantics { heading() },
+                    )
+                    return@forEachIndexed
+                }
                 val q = Numbers.scaleQuantity(ing.quantity, factor)
                 val done = ing.id in gathered
                 Row(

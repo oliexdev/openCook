@@ -66,6 +66,8 @@
     <string name="review_nutrition">Nährwerte</string>
     <string name="review_notes">Notizen</string>
     <string name="review_add_ingredient">Zutat hinzufügen</string>
+    <string name="review_add_heading">Überschrift hinzufügen</string>
+    <string name="review_heading_hint">Überschrift, z. B. Teig</string>
     <string name="review_add_step">Schritt hinzufügen</string>
     <string name="review_paste_hint_ingredient">Zutat – oder ganze Liste einfügen</string>
     <string name="review_paste_hint_step">Schritt beschreiben – oder alle Schritte einfügen</string>
@@ -237,13 +239,14 @@
     <string name="wizard_step_details">Optionales</string>
     <string name="wizard_step_summary">Übersicht</string>
     <string name="wizard_name_required">Bitte zuerst einen Titel eingeben.</string>
-    <string name="wizard_no_ingredients">Noch keine Zutaten. Tippe „Zutat hinzufügen".</string>
+    <string name="wizard_no_ingredients">Noch keine Zutaten. Tippe „Zutat".</string>
     <string name="wizard_no_steps">Noch keine Schritte. Tippe „Schritt hinzufügen".</string>
     <string name="wizard_summary_servings">%1$s Portionen</string>
     <string name="wizard_summary_no_image">Kein Bild gewählt.</string>
     <string name="wizard_ingredient_qty">Menge</string>
     <string name="wizard_ingredient_unit">Einheit</string>
     <string name="wizard_ingredient_name">Zutat</string>
+    <string name="wizard_ingredient_heading">Überschrift</string>
     <string name="wizard_step_move_up">Nach oben</string>
     <string name="wizard_step_move_down">Nach unten</string>
     <string name="wizard_time_none">Keine Angabe</string>

@@ -540,4 +540,15 @@ class ShoppingConsolidationTest {
         assertEquals(null, r.addFromRecipe(rec, sourceDate = "2026-08-15"))
         assertEquals(1, dao.items.size)
     }
+
+    /** #69: "For the dough:" structures the recipe, nobody can buy it. */
+    @Test
+    fun `ingredient headings stay off the shopping list`() = runTest {
+        val dao = InMemoryShoppingDao()
+        val dish = recipe("r1", "Mehl" to 250.0).let {
+            it.copy(ingredients = listOf(IngredientEntity("h", "r1", -1, null, null, "Für den Teig:")) + it.ingredients)
+        }
+        repo(dao).addFromRecipe(dish)
+        assertEquals(listOf("Mehl"), dao.items.map { it.text })
+    }
 }

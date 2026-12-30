@@ -19,6 +19,8 @@
 package com.food.opencook.repository
 
 import com.food.opencook.data.local.Transactor
+import com.food.opencook.data.local.entity.isHeading
+import com.food.opencook.data.local.relation.foods
 import com.food.opencook.sync.FieldChange
 import com.food.opencook.sync.MessageRecorder
 import com.food.opencook.sync.RecipeMessageEncoder
@@ -251,9 +253,9 @@ class RecipeRepository @Inject constructor(
                     // Silently apply only the clear (1-edit) ingredient-name fixes at import;
                     // the review screen still suggests the borderline ones.
                     m.copy(ingredients = m.ingredients.map { ing ->
-                        importCorrector.correct(ing.name).let { fixed ->
-                            if (fixed != ing.name) ing.copy(name = fixed) else ing
-                        }
+                        // A heading is no ingredient name: "Reis:" must not be "fixed" to "Reis".
+                        val fixed = if (ing.isHeading) ing.name else importCorrector.correct(ing.name)
+                        if (fixed != ing.name) ing.copy(name = fixed) else ing
                     })
                 }
                 val key = normalizeRecipeName(mapped.recipe.name)
@@ -415,7 +417,7 @@ class RecipeRepository @Inject constructor(
         recipeDao.setLastCookedAt(recipeId, dateIso, now)
         recordChanges(listOf(FieldChange(SyncDatasets.RECIPES, recipeId, "lastCookedAt", "\"$dateIso\"")))
         // "Out" half of the pantry cycle: cooking consumes this dish's perishables (staples stay).
-        recipeDao.getByIdOnce(recipeId)?.let { pantryRepository.consume(it.ingredients.map { ing -> ing.name }) }
+        recipeDao.getByIdOnce(recipeId)?.let { pantryRepository.consume(it.foods.map { ing -> ing.name }) }
     }
 
     /** Set [lastCookedAt] to an exact value (or null) — used to undo a "cooked today" mark. */

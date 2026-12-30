@@ -382,4 +382,22 @@ class RecipeExportTest {
         )
         assertTrue(plan.contains("| Tag | Mittag | Abend |\n|---|---|---|\n| Mo., 15. Dez. | Linsensuppe | – |\n| Di., 16. Dez. | – | Lasagne |"))
     }
+
+    private fun sampleWithHeadings() = sample().copy(
+        ingredients = listOf(
+            IngredientEntity("h-1", "recipe-1", 0, null, null, "Für den Teig:"),
+            IngredientEntity("ing-1", "recipe-1", 1, 250.0, "g", "Mehl"),
+            IngredientEntity("h-2", "recipe-1", 2, null, null, "Füllung:"),
+            IngredientEntity("ing-2", "recipe-1", 3, 1.0, "kg", "Äpfel"),
+        ),
+    )
+
+    @Test
+    fun ingredientHeadingsStructureTheMessageAndTheMarkdown() {
+        val text = MessageText.recipe(sampleWithHeadings(), servings = null, labels = messageLabels)
+        assertTrue(text, text.contains("*Zutaten*\nFür den Teig:\n- 250 g Mehl\n\nFüllung:\n- 1 kg Äpfel\n\n"))
+
+        val md = RecipeMarkdown.render(sampleWithHeadings(), labels, imageDataUri = null, exportDate = "22.07.2026")
+        assertTrue(md, md.contains("\n\n### Für den Teig\n\n- **250 g** Mehl\n\n### Füllung\n\n- **1 kg** Äpfel\n"))
+    }
 }

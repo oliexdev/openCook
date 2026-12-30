@@ -18,9 +18,12 @@
 
 package com.food.opencook
 
+import com.food.opencook.data.local.entity.IngredientHeading
 import com.food.opencook.data.recipeimport.IngredientLineParser
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class IngredientLineParserTest {
@@ -152,5 +155,20 @@ class IngredientLineParserTest {
         } finally {
             IngredientLineParser.setUnits(units)
         }
+    }
+
+    /** The form recipe sites use for "For the dough:" inside the flat ingredient list. */
+    @Test fun aLineWithoutAmountEndingInAColonIsAHeading() {
+        fun isHeading(s: String) = p(s).let { IngredientHeading.matches(it.quantity, it.unit, it.name) }
+        assertTrue(isHeading("Für den Teig:"))
+        assertTrue(isHeading("Pour la pâte :"))
+        assertFalse(isHeading("Salz und Pfeffer"))
+        assertFalse(isHeading(":"))
+        // An amount makes it food, colon or not.
+        assertFalse(isHeading("2 EL Currypaste, gelb, selbst gemacht:"))
+
+        assertEquals("Pour la pâte", IngredientHeading.title("Pour la pâte :"))
+        assertEquals("Teig:", IngredientHeading.stored("Teig"))
+        assertEquals("Teig:", IngredientHeading.stored("Teig: "))
     }
 }

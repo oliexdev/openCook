@@ -67,6 +67,8 @@
     <string name="review_nutrition">Informations nutritionnelles</string>
     <string name="review_notes">Notes</string>
     <string name="review_add_ingredient">Ajouter un ingrédient</string>
+    <string name="review_add_heading">Ajouter un titre</string>
+    <string name="review_heading_hint">Titre, par ex. Pâte</string>
     <string name="review_add_step">Ajouter une étape</string>
     <string name="review_paste_hint_ingredient">Ingrédient — ou collez toute une liste</string>
     <string name="review_paste_hint_step">Décrivez l’étape — ou collez toutes les étapes</string>
@@ -243,13 +245,14 @@
     <string name="wizard_step_details">Facultatif</string>
     <string name="wizard_step_summary">Résumé</string>
     <string name="wizard_name_required">Saisissez d\'abord un titre.</string>
-    <string name="wizard_no_ingredients">Aucun ingrédient. Touchez “Ajouter un ingrédient”.</string>
+    <string name="wizard_no_ingredients">Aucun ingrédient. Touchez “Ingrédient”.</string>
     <string name="wizard_no_steps">Aucune étape. Touchez “Ajouter une étape”.</string>
     <string name="wizard_summary_servings">%1$s portions</string>
     <string name="wizard_summary_no_image">Aucune image sélectionnée.</string>
     <string name="wizard_ingredient_qty">Quantité</string>
     <string name="wizard_ingredient_unit">Unité</string>
     <string name="wizard_ingredient_name">Ingrédient</string>
+    <string name="wizard_ingredient_heading">Titre</string>
     <string name="wizard_step_move_up">Monter</string>
     <string name="wizard_step_move_down">Descendre</string>
     <string name="wizard_time_none">Non indiqué</string>

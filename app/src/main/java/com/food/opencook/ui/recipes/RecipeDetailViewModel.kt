@@ -25,6 +25,7 @@ import androidx.lifecycle.viewModelScope
 import com.food.opencook.data.export.ExportFormat
 import com.food.opencook.data.export.RecipeExporter
 import com.food.opencook.data.local.relation.RecipeWithDetails
+import com.food.opencook.data.local.relation.foods
 import com.food.opencook.data.settings.SettingsRepository
 import com.food.opencook.repository.MealPlanRepository
 import com.food.opencook.repository.PantryRepository
@@ -391,7 +392,7 @@ class RecipeDetailViewModel @Inject constructor(
     private suspend fun fullyInPantry(rid: String): Boolean {
         val r = repository.getRecipeOnce(rid) ?: return false
         val pantry = pantryRepository.stockedNames()
-        val names = r.ingredients.map { it.name.trim() }.filter { it.isNotEmpty() }
+        val names = r.foods.map { it.name.trim() }.filter { it.isNotEmpty() }
         return names.isNotEmpty() && names.all { IngredientMatch.containsLike(pantry, it) }
     }
 

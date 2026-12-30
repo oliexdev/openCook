@@ -27,6 +27,7 @@ import com.food.opencook.data.image.ImageEditor
 import com.food.opencook.data.image.ImageStore
 import com.food.opencook.data.local.entity.ImageEntity
 import com.food.opencook.data.local.entity.IngredientEntity
+import com.food.opencook.data.local.entity.IngredientHeading
 import com.food.opencook.data.local.entity.InstructionEntity
 import com.food.opencook.data.local.entity.NutritionEntity
 import com.food.opencook.data.local.entity.RecipeEntity
@@ -116,6 +117,8 @@ data class EditableRecipe(
  * [suggestion]/[autoCorrected] are UI-only review hints from the ingredient corrector
  * (never persisted): a non-null [suggestion] offers a tap-to-apply fix, [autoCorrected] marks
  * a name the corrector already snapped to a known term.
+ * [isHeading] makes the row a sub-header: only [name] counts, and holds it without the colon
+ * it is stored with (see [IngredientHeading]).
  * [rowKey] identifies the row in the editor list while it is dragged (see [EditableInstruction]).
  */
 data class EditableIngredient(
@@ -125,6 +128,7 @@ data class EditableIngredient(
     val name: String,
     val suggestion: String? = null,
     val autoCorrected: Boolean = false,
+    val isHeading: Boolean = false,
     val rowKey: Long = nextRowKey(),
 )
 
@@ -266,6 +270,15 @@ class ReviewViewModel @Inject constructor(
         it.copy(ingredients = it.ingredients + EditableIngredient(id = null, quantity = "", unit = "", name = ""))
     }
 
+    /** A new heading goes to the end — but above a still blank last row, which it then heads. */
+    fun addHeading(index: Int) = updateRecipe(index) { r ->
+        val blankLast = r.ingredients.lastOrNull()
+            ?.let { !it.isHeading && it.name.isBlank() && it.quantity.isBlank() && it.unit.isBlank() } == true
+        val at = if (blankLast) r.ingredients.lastIndex else r.ingredients.size
+        val heading = EditableIngredient(id = null, quantity = "", unit = "", name = "", isHeading = true)
+        r.copy(ingredients = r.ingredients.toMutableList().apply { add(at, heading) })
+    }
+
     fun removeIngredient(index: Int, ingredientIndex: Int) = updateRecipe(index) {
         it.copy(ingredients = it.ingredients.filterIndexed { i, _ -> i != ingredientIndex })
     }
@@ -298,7 +311,7 @@ class ReviewViewModel @Inject constructor(
     fun pasteIngredients(index: Int, at: Int, text: String) {
         val parsed = PastedList.ingredientLines(text).map { line ->
             val dto = IngredientLineParser.parse(line)
-            EditableIngredient(null, Numbers.formatQuantity(dto.quantity).orEmpty(), dto.unit.orEmpty(), dto.name)
+            editableIngredient(null, dto.quantity, dto.unit, dto.name)
         }
         if (parsed.size < 2) {
             // A single line after all (e.g. "Salz\n"): just its text, as if typed.
@@ -310,7 +323,7 @@ class ReviewViewModel @Inject constructor(
             }
             return
         }
-        splitInto(index, steps = false, count = parsed.size) { r ->
+        splitInto(index, steps = false, count = parsed.count { !it.isHeading }) { r ->
             val rows = r.ingredients.toMutableList()
             val target = rows.getOrNull(at) ?: return@splitInto r
             rows[at] = parsed.first().copy(id = target.id, rowKey = target.rowKey)
@@ -543,7 +556,10 @@ class ReviewViewModel @Inject constructor(
             updatedAt = now,
         )
         val ingredients = e.ingredients
-            .filter { it.quantity.isNotBlank() || it.name.isNotBlank() }
+            .filter {
+                if (it.isHeading) IngredientHeading.title(it.name).isNotEmpty()
+                else it.quantity.isNotBlank() || it.name.isNotBlank()
+            }
             .mapIndexed { i, ing ->
                 IngredientEntity(
                     id = ing.id ?: UUID.randomUUID().toString(), // reuse stable id on edit
@@ -551,7 +567,7 @@ class ReviewViewModel @Inject constructor(
                     position = i,
                     quantity = TextFold.digits(ing.quantity.trim()).replace(',', '.').toDoubleOrNull(),
                     unit = ing.unit.ifBlank { null },
-                    name = ing.name,
+                    name = if (ing.isHeading) IngredientHeading.stored(ing.name) else ing.name,
                 )
             }
         val instructions = e.instructions
@@ -568,7 +584,7 @@ class ReviewViewModel @Inject constructor(
 private fun EditableRecipe.withCorrections(corrector: IngredientCorrection.Corrector): EditableRecipe =
     copy(
         ingredients = ingredients.map { ing ->
-            if (ing.name.isBlank()) {
+            if (ing.name.isBlank() || ing.isHeading) {
                 ing
             } else {
                 val r = corrector.correct(ing.name)
@@ -576,6 +592,18 @@ private fun EditableRecipe.withCorrections(corrector: IngredientCorrection.Corre
             }
         },
     )
+
+/** An ingredient line as an editor row: a heading loses its colon, the rest is taken as is. */
+private fun editableIngredient(id: String?, quantity: Double?, unit: String?, name: String): EditableIngredient {
+    val isHeading = IngredientHeading.matches(quantity, unit, name)
+    return EditableIngredient(
+        id = id,
+        quantity = Numbers.formatQuantity(quantity).orEmpty(),
+        unit = unit.orEmpty(),
+        name = if (isHeading) IngredientHeading.title(name) else name,
+        isHeading = isHeading,
+    )
+}
 
 private fun RecipeWithDetails.toEditable() = EditableRecipe(
     id = recipe.id,
@@ -596,7 +624,7 @@ private fun RecipeWithDetails.toEditable() = EditableRecipe(
     description = recipe.description,
     sourceUrl = recipe.sourceUrl,
     ingredients = ingredients.sortedBy { it.position }
-        .map { EditableIngredient(it.id, Numbers.formatQuantity(it.quantity).orEmpty(), it.unit.orEmpty(), it.name) },
+        .map { editableIngredient(it.id, it.quantity, it.unit, it.name) },
     instructions = instructions.sortedBy { it.position }.map { EditableInstruction(it.id, it.text) },
     nutrition = nutrition?.let {
         EditableNutrition(

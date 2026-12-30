@@ -67,6 +67,8 @@
     <string name="review_nutrition">Información nutricional</string>
     <string name="review_notes">Notas</string>
     <string name="review_add_ingredient">Añadir ingrediente</string>
+    <string name="review_add_heading">Añadir título</string>
+    <string name="review_heading_hint">Título, p. ej. Masa</string>
     <string name="review_add_step">Añadir paso</string>
     <string name="review_paste_hint_ingredient">Ingrediente — o pega una lista entera</string>
     <string name="review_paste_hint_step">Describe el paso — o pega todos los pasos</string>
@@ -243,13 +245,14 @@
     <string name="wizard_step_details">Opcional</string>
     <string name="wizard_step_summary">Resumen</string>
     <string name="wizard_name_required">Primero escribe un título.</string>
-    <string name="wizard_no_ingredients">Aún no hay ingredientes. Toca “Añadir ingrediente”.</string>
+    <string name="wizard_no_ingredients">Aún no hay ingredientes. Toca “Ingrediente”.</string>
     <string name="wizard_no_steps">Aún no hay pasos. Toca “Añadir paso”.</string>
     <string name="wizard_summary_servings">%1$s raciones</string>
     <string name="wizard_summary_no_image">No se ha seleccionado ninguna imagen.</string>
     <string name="wizard_ingredient_qty">Cantidad</string>
     <string name="wizard_ingredient_unit">Unidad</string>
     <string name="wizard_ingredient_name">Ingrediente</string>
+    <string name="wizard_ingredient_heading">Título</string>
     <string name="wizard_step_move_up">Subir</string>
     <string name="wizard_step_move_down">Bajar</string>
     <string name="wizard_time_none">Sin indicar</string>

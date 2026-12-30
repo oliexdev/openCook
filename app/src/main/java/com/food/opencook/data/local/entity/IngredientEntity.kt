@@ -49,3 +49,25 @@ data class IngredientEntity(
     val unit: String?,
     val name: String,
 )
+
+/** A sub-header between the ingredients rather than food — see [IngredientHeading]. */
+val IngredientEntity.isHeading: Boolean get() = IngredientHeading.matches(quantity, unit, name)
+
+/**
+ * Sub-headers inside an ingredient list ("For the dough:"). There is no field for them:
+ * schema.org keeps ingredients as one flat list, and recipe sites put the header in there as
+ * a line of its own — no amount, ending in a colon. openCook reads and writes that same form,
+ * so imports, sync and backups carry headings without knowing about them.
+ */
+object IngredientHeading {
+
+    /** An amount or a unit makes it food, whatever the name ends in ("2 tbsp paste, homemade:"). */
+    fun matches(quantity: Double?, unit: String?, name: String): Boolean =
+        quantity == null && unit.isNullOrBlank() && name.trimEnd().endsWith(':') && title(name).isNotEmpty()
+
+    /** The heading as shown: "Für den Teig:" → "Für den Teig". */
+    fun title(name: String): String = name.trim().trimEnd { it == ':' || it.isWhitespace() }
+
+    /** The heading as stored: "Teig" → "Teig:". */
+    fun stored(title: String): String = title(title) + ":"
+}
